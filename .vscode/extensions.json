@@ -1,0 +1,7 @@
+{
+  "recommendations": [
+    "sumneko.lua",
+    "pixelbyte.pixelbyte-love2d",
+    "tomblind.local-lua-debugger-vscode"
+  ]
+}
