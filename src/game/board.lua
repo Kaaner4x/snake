@@ -12,6 +12,7 @@ Board.CELL = {
     SNAKE = "snake",
     FOOD = "food",
     POWERUP = "powerup",
+    PORTAL = "portal",
 }
 
 function Board.new(cols, rows)
@@ -21,6 +22,7 @@ function Board.new(cols, rows)
         grid = {},
         obstacles = {},
         snakeCounts = {},
+        portals = nil,
     }, Board)
     self:clear()
     return self
@@ -30,6 +32,7 @@ function Board:clear()
     self.grid = {}
     self.obstacles = {}
     self.snakeCounts = {}
+    self.portals = nil
     for row = 1, self.rows do
         local line = {}
         local obsLine = {}
@@ -152,10 +155,76 @@ function Board:removeSnakeSegment(col, row)
         self.grid[row][col] = Board.CELL.SNAKE
     elseif self.obstacles[row][col] then
         self.grid[row][col] = Board.CELL.WALL
+    elseif self:isPortal(col, row) then
+        self.grid[row][col] = Board.CELL.PORTAL
     elseif self.grid[row][col] == Board.CELL.SNAKE then
         self.grid[row][col] = Board.CELL.EMPTY
     end
     return true
+end
+
+function Board:clearPortals()
+    if not self.portals then
+        return
+    end
+    for _, p in ipairs(self.portals) do
+        if self:isInBounds(p.col, p.row) and self.grid[p.row][p.col] == Board.CELL.PORTAL then
+            self.grid[p.row][p.col] = Board.CELL.EMPTY
+        end
+    end
+    self.portals = nil
+end
+
+function Board:setPortals(p1, p2)
+    self:clearPortals()
+    if not p1 or not p2 then
+        return false
+    end
+    if not (self:isInBounds(p1.col, p1.row) and self:isInBounds(p2.col, p2.row)) then
+        return false
+    end
+    if p1.col == p2.col and p1.row == p2.row then
+        return false
+    end
+    if self:hasObstacle(p1.col, p1.row) or self:hasObstacle(p2.col, p2.row) then
+        return false
+    end
+    if self:hasSnake(p1.col, p1.row) or self:hasSnake(p2.col, p2.row) then
+        return false
+    end
+
+    self.portals = {
+        { col = p1.col, row = p1.row, id = "A" },
+        { col = p2.col, row = p2.row, id = "B" },
+    }
+    self.grid[p1.row][p1.col] = Board.CELL.PORTAL
+    self.grid[p2.row][p2.col] = Board.CELL.PORTAL
+    return true
+end
+
+function Board:getPortals()
+    return self.portals
+end
+
+function Board:isPortal(col, row)
+    if not self.portals then
+        return false
+    end
+    local a, b = self.portals[1], self.portals[2]
+    return (a.col == col and a.row == row) or (b.col == col and b.row == row)
+end
+
+function Board:getPortalDestination(col, row)
+    if not self.portals then
+        return nil, nil
+    end
+    local a, b = self.portals[1], self.portals[2]
+    if a.col == col and a.row == row then
+        return b.col, b.row, "A"
+    elseif b.col == col and b.row == row then
+        return a.col, a.row, "B"
+    end
+    return nil, nil, nil
 end
 
 function Board:getFreeCells()

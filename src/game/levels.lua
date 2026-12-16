@@ -12,6 +12,28 @@ local LEVEL_REGISTRY = {
     cross = require("assets.levels.cross"),
 }
 
+local DEFAULT_PORTALS = {
+    open = { { col = 3, row = 5 }, { col = 13, row = 17 } },
+    box = { { col = 8, row = 4 }, { col = 8, row = 18 } },
+    corridors = { { col = 4, row = 3 }, { col = 12, row = 19 } },
+    cross = { { col = 3, row = 4 }, { col = 13, row = 18 } },
+}
+
+function Levels.getPortalPair(mapId)
+    local pair = DEFAULT_PORTALS[mapId] or DEFAULT_PORTALS.open
+    return { col = pair[1].col, row = pair[1].row }, { col = pair[2].col, row = pair[2].row }
+end
+
+function Levels.getCampaignLevel(levelNum)
+    local levels = Config.CAMPAIGN.LEVELS
+    local idx = math.max(1, math.min(#levels, math.floor(levelNum or 1)))
+    return levels[idx]
+end
+
+function Levels.getCampaignCount()
+    return #Config.CAMPAIGN.LEVELS
+end
+
 function Levels.exists(mapId)
     return type(mapId) == "string" and LEVEL_REGISTRY[mapId] ~= nil
 end

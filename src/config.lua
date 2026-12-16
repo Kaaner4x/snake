@@ -98,7 +98,7 @@ local Config = {
         DOUBLE_SCORE_MULTIPLIER = DOUBLE_SCORE_MULTIPLIER,
     },
 
-    -- V1.0 İlk 5 Özel Yem & Power-Up
+    -- Özel Yem & Power-Up'lar (7 öğe: 5 temel + Mıknatıs + Kalkan)
     POWERUPS = {
         MAX_ACTIVE_ON_BOARD = 1,
         DEFAULT_BOARD_LIFETIME_SEC = DEFAULT_BOARD_LIFETIME_SEC,
@@ -107,7 +107,8 @@ local Config = {
         SPAWN_MAX_FOOD_INTERVAL = 6,
 
         -- Deterministik ağırlıklı seçim için sabit sıra (pairs() hash sırasına bağlı kalmamak için)
-        ITEM_ORDER = { "golden_food", "ghost", "slow", "double_score", "shrink" },
+        -- Ağırlık toplamı: shrink hariç 90, shrink dahil 100
+        ITEM_ORDER = { "golden_food", "ghost", "slow", "magnet", "shield", "double_score", "shrink" },
 
         ITEMS = {
             golden_food = {
@@ -117,7 +118,7 @@ local Config = {
                 growth = 1,
                 boardLifetimeSec = 6.0,
                 warningSec = DEFAULT_WARNING_SEC,
-                spawnWeight = 35,
+                spawnWeight = 25,
             },
             ghost = {
                 id = "ghost",
@@ -126,7 +127,7 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 expiryGraceMaxTicks = 3,
-                spawnWeight = 20,
+                spawnWeight = 15,
             },
             slow = {
                 id = "slow",
@@ -135,7 +136,24 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 speedMultiplier = SLOW_MULTIPLIER,
-                spawnWeight = 20,
+                spawnWeight = 15,
+            },
+            magnet = {
+                id = "magnet",
+                kind = "timed",
+                durationSec = 6.0,
+                warningSec = DEFAULT_WARNING_SEC,
+                boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
+                radius = 2,
+                spawnWeight = 12,
+            },
+            shield = {
+                id = "shield",
+                kind = "charge",
+                invulnDurationSec = 1.0,
+                boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
+                warningSec = DEFAULT_WARNING_SEC,
+                spawnWeight = 13,
             },
             double_score = {
                 id = "double_score",
@@ -144,7 +162,7 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 scoreMultiplier = DOUBLE_SCORE_MULTIPLIER,
-                spawnWeight = 15,
+                spawnWeight = 10,
             },
             shrink = {
                 id = "shrink",
@@ -157,21 +175,151 @@ local Config = {
         },
     },
 
-    -- Oyun Modları (V1.0)
+    -- Işınlanma Portalları
+    PORTALS = {
+        ENABLED_BY_DEFAULT = true,
+    },
+
+    -- Zamanlama & Game Feel Sabitleri
+    TIMING = {
+        HIT_STOP_SEC = 0.35,
+        COUNTDOWN_STEP_SEC = 0.55,
+        TIME_ATTACK_START_SEC = 60.0,
+        TIME_ATTACK_FOOD_BONUS_SEC = 2.0,
+        TIME_ATTACK_GOLDEN_BONUS_SEC = 5.0,
+    },
+
+    -- Oyun Modları
     MODES = {
         classic = {
             id = "classic",
+            label = "CLASSIC",
             powerupsEnabled = false,
             comboEnabled = false,
             obstaclesEnabled = false,
+            portalsEnabled = false,
             defaultMap = "open",
         },
         arcade = {
             id = "arcade",
+            label = "ARCADE",
             powerupsEnabled = true,
             comboEnabled = true,
             obstaclesEnabled = true,
+            portalsEnabled = true,
             defaultMap = "open",
+        },
+        time_attack = {
+            id = "time_attack",
+            label = "TIME ATTACK",
+            powerupsEnabled = true,
+            comboEnabled = true,
+            obstaclesEnabled = true,
+            portalsEnabled = true,
+            timedMode = true,
+            defaultMap = "open",
+        },
+        zen = {
+            id = "zen",
+            label = "ZEN",
+            powerupsEnabled = true,
+            comboEnabled = true,
+            obstaclesEnabled = true,
+            portalsEnabled = true,
+            zenMode = true,
+            defaultMap = "open",
+        },
+        campaign = {
+            id = "campaign",
+            label = "CAMPAIGN",
+            powerupsEnabled = true,
+            comboEnabled = true,
+            obstaclesEnabled = true,
+            portalsEnabled = true,
+            campaignMode = true,
+            defaultMap = "open",
+        },
+    },
+
+    -- Bölüm Modu (Campaign) Seviyeleri
+    CAMPAIGN = {
+        LEVELS = {
+            { level = 1, name = "LEVEL 1: TRAINING", map = "open", targetFood = 10, baseSpeed = 6.5, portals = false, rewardCoins = 40 },
+            { level = 2, name = "LEVEL 2: CORNERS", map = "box", targetFood = 15, baseSpeed = 7.0, portals = true, rewardCoins = 60 },
+            { level = 3, name = "LEVEL 3: CORRIDORS", map = "corridors", targetFood = 20, baseSpeed = 7.5, portals = true, rewardCoins = 80 },
+            { level = 4, name = "LEVEL 4: CROSSFIRE", map = "cross", targetFood = 25, baseSpeed = 8.0, portals = true, rewardCoins = 100 },
+            { level = 5, name = "LEVEL 5: GRAND MASTER", map = "corridors", targetFood = 30, baseSpeed = 8.8, portals = true, rewardCoins = 150 },
+        },
+    },
+
+    -- Yılan Skinleri & Renk Temaları
+    SKIN_ORDER = { "classic", "neon", "ice", "fire", "rainbow", "retro" },
+    SKINS = {
+        classic = {
+            id = "classic",
+            name = "CLASSIC",
+            desc = "Emerald Arcade",
+            cost = 0,
+            head = { 0.204, 0.827, 0.600, 1.0 },
+            body = { 0.063, 0.725, 0.506, 1.0 },
+            glow = { 0.204, 0.827, 0.600, 0.35 },
+            accent = { 0.30, 0.92, 0.70, 1.0 },
+            style = "smooth",
+        },
+        neon = {
+            id = "neon",
+            name = "NEON",
+            desc = "Cyber Synthwave",
+            cost = 100,
+            head = { 0.133, 0.945, 0.980, 1.0 },
+            body = { 0.925, 0.282, 0.600, 1.0 },
+            glow = { 0.133, 0.945, 0.980, 0.50 },
+            accent = { 0.925, 0.282, 0.600, 1.0 },
+            style = "neon",
+        },
+        ice = {
+            id = "ice",
+            name = "ICE",
+            desc = "Frozen Crystal",
+            cost = 150,
+            head = { 0.800, 0.960, 1.000, 1.0 },
+            body = { 0.220, 0.741, 0.973, 1.0 },
+            glow = { 0.490, 0.880, 1.000, 0.45 },
+            accent = { 0.720, 0.940, 1.000, 1.0 },
+            style = "crystal",
+        },
+        fire = {
+            id = "fire",
+            name = "FIRE",
+            desc = "Blazing Ember",
+            cost = 200,
+            head = { 1.000, 0.840, 0.200, 1.0 },
+            body = { 0.976, 0.340, 0.120, 1.0 },
+            glow = { 1.000, 0.450, 0.100, 0.50 },
+            accent = { 1.000, 0.650, 0.150, 1.0 },
+            style = "fire",
+        },
+        rainbow = {
+            id = "rainbow",
+            name = "RAINBOW",
+            desc = "Prismatic Wave",
+            cost = 300,
+            head = { 1.000, 0.400, 0.700, 1.0 },
+            body = { 0.400, 0.800, 1.000, 1.0 },
+            glow = { 0.850, 0.500, 1.000, 0.45 },
+            accent = { 1.000, 0.850, 0.300, 1.0 },
+            style = "rainbow",
+        },
+        retro = {
+            id = "retro",
+            name = "RETRO",
+            desc = "8-Bit Phosphor",
+            cost = 120,
+            head = { 0.560, 0.980, 0.240, 1.0 },
+            body = { 0.280, 0.760, 0.140, 1.0 },
+            glow = { 0.450, 0.950, 0.200, 0.35 },
+            accent = { 0.700, 1.000, 0.400, 1.0 },
+            style = "retro",
         },
     },
 
@@ -187,11 +335,11 @@ local Config = {
 
     -- Görsel Renk Paleti (0..1 RGBA, LÖVE 11.x standardı)
     COLORS = {
-        BACKGROUND     = { 0.078, 0.098, 0.137, 1.0 }, -- #141923
-        BOARD_TILE_A   = { 0.106, 0.133, 0.188, 1.0 }, -- #1B2230
-        BOARD_TILE_B   = { 0.122, 0.153, 0.216, 1.0 }, -- #1F2737
-        BOARD_BORDER   = { 0.231, 0.290, 0.396, 1.0 }, -- #3B4A65
-        OBSTACLE       = { 0.392, 0.455, 0.545, 1.0 }, -- #64748B
+        BACKGROUND     = { 0.055, 0.071, 0.110, 1.0 }, -- #0E121C (daha derin modern koyu zemin)
+        BOARD_TILE_A   = { 0.086, 0.110, 0.165, 1.0 }, -- #161C2A
+        BOARD_TILE_B   = { 0.102, 0.129, 0.192, 1.0 }, -- #1A2131
+        BOARD_BORDER   = { 0.231, 0.320, 0.470, 1.0 }, -- #3B5278
+        OBSTACLE       = { 0.340, 0.415, 0.535, 1.0 }, -- #576A88
         SNAKE_HEAD     = { 0.204, 0.827, 0.600, 1.0 }, -- #34D399
         SNAKE_BODY     = { 0.063, 0.725, 0.506, 1.0 }, -- #10B981
         FOOD_STANDARD  = { 0.957, 0.247, 0.369, 1.0 }, -- #F43F5E
@@ -200,6 +348,13 @@ local Config = {
         POWERUP_SLOW   = { 0.655, 0.545, 0.980, 1.0 }, -- #A78BFA
         POWERUP_DOUBLE = { 0.984, 0.573, 0.235, 1.0 }, -- #FB923C
         POWERUP_SHRINK = { 0.957, 0.447, 0.714, 1.0 }, -- #F472B6
+        POWERUP_MAGNET = { 0.980, 0.280, 0.520, 1.0 }, -- #FA4785
+        POWERUP_SHIELD = { 0.320, 0.920, 0.960, 1.0 }, -- #52EBF5
+        PORTAL_A       = { 0.133, 0.827, 0.933, 1.0 }, -- #22D3EE (Cyan)
+        PORTAL_B       = { 0.851, 0.275, 0.937, 1.0 }, -- #D946EF (Magenta)
+        ACCENT_ZEN     = { 0.380, 0.880, 0.750, 1.0 },
+        ACCENT_TIME    = { 0.984, 0.480, 0.235, 1.0 },
+        ACCENT_CAMP    = { 0.720, 0.520, 0.980, 1.0 },
         TEXT_PRIMARY   = { 0.945, 0.961, 0.976, 1.0 }, -- #F1F5F9
         TEXT_MUTED     = { 0.580, 0.639, 0.722, 1.0 }, -- #94A3B8
     },

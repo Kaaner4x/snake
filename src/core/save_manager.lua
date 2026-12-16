@@ -2,6 +2,8 @@
 -- Saf Lua JSON serileştirme + pcall + şema doğrulama (bozuk dosyada çökmez)
 
 local Config = require("src.config")
+local Progression = require("src.game.progression")
+local Levels = require("src.game.levels")
 
 local SaveManager = {}
 SaveManager.__index = SaveManager
@@ -397,7 +399,26 @@ function SaveManager.defaultData()
         highScores = {
             classic = 0,
             arcade = 0,
+            time_attack = 0,
+            zen = 0,
+            campaign = 0,
         },
+        coins = 0,
+        campaignUnlockedLevel = 1,
+        stats = {
+            totalGames = 0,
+            totalFoodEaten = 0,
+            totalGoldenEaten = 0,
+            longestSnake = Config.SNAKE.INITIAL_LENGTH,
+            highestCombo = 1,
+            totalPortalsUsed = 0,
+            totalGhostWallWraps = 0,
+            totalShieldSaves = 0,
+            totalScore = 0,
+        },
+        leaderboards = {},
+        achievements = {},
+        dailyQuests = Progression.generateDailyQuests(),
         settings = {
             sfx = true,
             music = true,
@@ -427,6 +448,98 @@ function SaveManager.sanitize(raw)
             if isValidNonNegativeNumber(score) then
                 clean.highScores[modeId] = math.floor(score)
             end
+        end
+    end
+
+    if isValidNonNegativeNumber(raw.coins) then
+        clean.coins = math.floor(raw.coins)
+    end
+
+    if isValidNonNegativeNumber(raw.campaignUnlockedLevel) then
+        local maxLvl = Levels.getCampaignCount()
+        clean.campaignUnlockedLevel = math.max(1, math.min(maxLvl, math.floor(raw.campaignUnlockedLevel)))
+    end
+
+    if type(raw.stats) == "table" then
+        for k, _ in pairs(clean.stats) do
+            local v = raw.stats[k]
+            if isValidNonNegativeNumber(v) then
+                clean.stats[k] = math.floor(v)
+            end
+        end
+        if clean.stats.longestSnake < Config.SNAKE.INITIAL_LENGTH then
+            clean.stats.longestSnake = Config.SNAKE.INITIAL_LENGTH
+        end
+        if clean.stats.highestCombo < 1 then
+            clean.stats.highestCombo = 1
+        end
+    end
+
+    if type(raw.leaderboards) == "table" then
+        for key, list in pairs(raw.leaderboards) do
+            if type(key) == "string" and #key > 0 and type(list) == "table" then
+                local entries = {}
+                for _, entry in ipairs(list) do
+                    if type(entry) == "table" and isValidNonNegativeNumber(entry.score) then
+                        entries[#entries + 1] = {
+                            score = math.floor(entry.score),
+                            length = isValidNonNegativeNumber(entry.length) and math.floor(entry.length) or Config.SNAKE.INITIAL_LENGTH,
+                            combo = isValidNonNegativeNumber(entry.combo) and math.max(1, math.floor(entry.combo)) or 1,
+                        }
+                    end
+                end
+                table.sort(entries, function(a, b) return a.score > b.score end)
+                while #entries > 5 do
+                    table.remove(entries)
+                end
+                if #entries > 0 then
+                    clean.leaderboards[key] = entries
+                end
+            end
+        end
+    end
+
+    if type(raw.achievements) == "table" then
+        for id, unlocked in pairs(raw.achievements) do
+            if type(id) == "string" and unlocked == true then
+                clean.achievements[id] = true
+            end
+        end
+    end
+
+    if type(raw.dailyQuests) == "table"
+        and type(raw.dailyQuests.date) == "string"
+        and #raw.dailyQuests.date > 0
+        and type(raw.dailyQuests.quests) == "table"
+    then
+        local sanitizedQuests = {}
+        for _, q in ipairs(raw.dailyQuests.quests) do
+            if type(q) == "table"
+                and type(q.id) == "string"
+                and type(q.title) == "string"
+                and type(q.metric) == "string"
+                and isValidNonNegativeNumber(q.target)
+                and q.target > 0
+            then
+                local target = math.floor(q.target)
+                local progress = isValidNonNegativeNumber(q.progress) and math.min(target, math.floor(q.progress)) or 0
+                sanitizedQuests[#sanitizedQuests + 1] = {
+                    id = q.id,
+                    title = q.title,
+                    metric = q.metric,
+                    mode = (q.mode == "max") and "max" or "cumulative",
+                    target = target,
+                    progress = progress,
+                    completed = (q.completed == true) or (progress >= target),
+                    reward = isValidNonNegativeNumber(q.reward) and math.floor(q.reward) or 0,
+                }
+            end
+        end
+        if #sanitizedQuests > 0 then
+            clean.dailyQuests = {
+                date = raw.dailyQuests.date,
+                quests = sanitizedQuests,
+            }
         end
     end
 
@@ -562,6 +675,137 @@ end
 
 function SaveManager:getSettings()
     return self.data.settings
+end
+
+function SaveManager:getCoins()
+    return self.data.coins or 0
+end
+
+function SaveManager:addCoins(amount)
+    if isValidNonNegativeNumber(amount) and amount > 0 then
+        self.data.coins = (self.data.coins or 0) + math.floor(amount)
+    end
+    return self.data.coins
+end
+
+function SaveManager:spendCoins(amount)
+    if not isValidNonNegativeNumber(amount) or amount <= 0 then
+        return false
+    end
+    local cost = math.floor(amount)
+    if (self.data.coins or 0) < cost then
+        return false
+    end
+    self.data.coins = self.data.coins - cost
+    return true
+end
+
+function SaveManager:isSkinUnlocked(skinId)
+    return Progression.isSkinUnlocked(self.data, skinId)
+end
+
+function SaveManager:unlockSkin(skinId)
+    local skin = Config.SKINS[skinId]
+    if not skin then
+        return false, "unknown_skin"
+    end
+    if self:isSkinUnlocked(skinId) then
+        return true, nil
+    end
+    if not self:spendCoins(skin.cost) then
+        return false, "insufficient_coins"
+    end
+    self.data.unlockedSkins[#self.data.unlockedSkins + 1] = skinId
+    return true, nil
+end
+
+function SaveManager:getCampaignUnlockedLevel()
+    return self.data.campaignUnlockedLevel or 1
+end
+
+function SaveManager:unlockCampaignLevel(levelNum)
+    local maxLvl = Levels.getCampaignCount()
+    local nextLvl = math.max(1, math.min(maxLvl, math.floor(levelNum or 1)))
+    if nextLvl > (self.data.campaignUnlockedLevel or 1) then
+        self.data.campaignUnlockedLevel = nextLvl
+        return true
+    end
+    return false
+end
+
+function SaveManager:getStats()
+    return self.data.stats
+end
+
+function SaveManager:getLeaderboard(modeId, mapId)
+    local key = (modeId or Config.DEFAULT_MODE) .. ":" .. (mapId or "open")
+    return (self.data.leaderboards and self.data.leaderboards[key]) or {}
+end
+
+function SaveManager:addLeaderboardEntry(modeId, mapId, score, length, combo)
+    if not isValidNonNegativeNumber(score) or score <= 0 then
+        return
+    end
+    local key = (modeId or Config.DEFAULT_MODE) .. ":" .. (mapId or "open")
+    self.data.leaderboards = self.data.leaderboards or {}
+    local list = self.data.leaderboards[key] or {}
+    list[#list + 1] = {
+        score = math.floor(score),
+        length = math.max(Config.SNAKE.INITIAL_LENGTH, math.floor(length or Config.SNAKE.INITIAL_LENGTH)),
+        combo = math.max(1, math.floor(combo or 1)),
+    }
+    table.sort(list, function(a, b) return a.score > b.score end)
+    while #list > 5 do
+        table.remove(list)
+    end
+    self.data.leaderboards[key] = list
+end
+
+function SaveManager:recordRunResult(run, dateKey)
+    run = run or {}
+    local mode = run.mode or Config.DEFAULT_MODE
+    local map = run.map or "open"
+    local score = math.max(0, math.floor(run.score or 0))
+
+    local isNewRecord = self:setHighScore(mode, score)
+
+    -- İstatistikler
+    local stats = self.data.stats
+    stats.totalGames = (stats.totalGames or 0) + 1
+    stats.totalFoodEaten = (stats.totalFoodEaten or 0) + (run.totalFoodEaten or 0)
+    stats.totalGoldenEaten = (stats.totalGoldenEaten or 0) + (run.goldenFoodEaten or 0)
+    stats.totalPortalsUsed = (stats.totalPortalsUsed or 0) + (run.portalsUsed or 0)
+    stats.totalGhostWallWraps = (stats.totalGhostWallWraps or 0) + (run.ghostWallWraps or 0)
+    stats.totalShieldSaves = (stats.totalShieldSaves or 0) + (run.shieldSaves or 0)
+    stats.totalScore = (stats.totalScore or 0) + score
+    if (run.maxLength or 0) > (stats.longestSnake or 0) then
+        stats.longestSnake = run.maxLength
+    end
+    if (run.maxCombo or 1) > (stats.highestCombo or 1) then
+        stats.highestCombo = run.maxCombo
+    end
+
+    -- Top 5 Skor Tablosu
+    self:addLeaderboardEntry(mode, map, score, run.maxLength, run.maxCombo)
+
+    -- Bölüm modu ilerlemesi
+    if run.campaignCleared and run.campaignLevel then
+        self:unlockCampaignLevel(run.campaignLevel + 1)
+    end
+
+    -- Başarımlar, Günlük Görevler ve Altın
+    local prog = Progression.evaluateRun(self.data, run, dateKey)
+    self:addCoins(prog.coinsEarned)
+
+    return {
+        isNewRecord = isNewRecord,
+        coinsEarned = prog.coinsEarned,
+        baseCoins = prog.baseCoins,
+        campaignCoins = prog.campaignCoins,
+        bonusCoins = prog.bonusCoins,
+        newAchievements = prog.newAchievements,
+        completedQuests = prog.completedQuests,
+    }
 end
 
 return SaveManager

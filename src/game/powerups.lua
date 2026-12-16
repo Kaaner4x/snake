@@ -49,6 +49,15 @@ function Powerups:isActive(id)
     return self.active[id] ~= nil and self.active[id] > 0
 end
 
+function Powerups:hasAnyActive()
+    for _, remaining in pairs(self.active) do
+        if remaining and remaining > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 function Powerups:getRemaining(id)
     return self.active[id] or 0
 end
