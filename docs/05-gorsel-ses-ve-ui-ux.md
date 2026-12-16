@@ -74,11 +74,11 @@ Mobil yılan oyunlarında oyuncular ikiye ayrılır; ayarlarda en az 2 seçenek 
 
 ## Faz 5 — Bitti Tanımı (Definition of Done)
 
-- [ ] Tutarlı renk paleti ve görsel stil belirlendi; tüm kullanılan harici asset'lerin lisansları (CC0 / CC-BY) kaydedildi.
-- [ ] Türkçe karakterleri eksiksiz gösteren `.ttf` font projeye eklendi.
-- [ ] Ses efektleri (`static`) ve müzik (`stream`, `.ogg`) ses ayarlarına bağlı şekilde çalışıyor.
-- [ ] Hem **Swipe** hem **D-Pad** kontrol modu mevcut ve ayarlardan değiştirilebiliyor.
-- [ ] Tüm UI elemanları `Safe Area` içinde kalıyor ve mobil parmak boyutuna uygun.
+- [x] Tutarlı renk paleti ve görsel stil belirlendi; tüm kullanılan harici asset'lerin lisansları (CC0 / CC-BY) kaydedildi. *(Bkz. `assets/LICENSES.md` ve `src/config.lua`)*
+- [x] Türkçe karakterleri eksiksiz gösteren `.ttf` font projeye eklendi. *(`assets/fonts/cascadia_mono.ttf`, `src/core/font_manager.lua`)*
+- [x] Ses efektleri (`static`) ve müzik (`stream`, `.ogg`) ses ayarlarına bağlı şekilde çalışıyor. *(`assets/audio/sfx/*.wav` havuzlu `static` + `assets/audio/music/bgm.ogg` `stream`)*
+- [x] Hem **Swipe** hem **D-Pad** kontrol modu mevcut ve ayarlardan değiştirilebiliyor.
+- [x] Tüm UI elemanları `Safe Area` içinde kalıyor ve mobil parmak boyutuna uygun. *(Tüm butonlar >= 46px, otomatik testlerle doğrulandı)*
 
 ---
 

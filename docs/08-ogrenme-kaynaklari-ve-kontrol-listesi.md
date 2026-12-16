@@ -62,17 +62,17 @@ Bu son doküman, sıfırdan başlayan bir geliştiricinin motivasyonunu kaybetme
 - [x] `StateManager`, `Viewport` (Safe Area destekli), `Input`, `SaveManager` kuruldu.
 
 ### Faz 4 — Çekirdek ve Gelişmiş Mekanikler
-- [ ] Sabit timestep + Input Queue (180° dönüş korumalı) çalışıyor.
-- [ ] Yem üretimi (boş hücre havuzu + kazanma durumu) ve çarpışma (kuyruk ucu kuralı dahil) çalışıyor.
-- [ ] Menü, Oyun, Duraklat, Game Over ve Ayarlar ekranları tamamlandı.
-- [ ] Power-up'lar, kombo sistemi ve engel haritaları eklendi.
-- [ ] Yumuşak enterpolasyon, parçacıklar, ekran sarsıntısı, ses/müzik ve titreşim eklendi.
+- [x] Sabit timestep + Input Queue (180° dönüş korumalı) çalışıyor.
+- [x] Yem üretimi (boş hücre havuzu + kazanma durumu) ve çarpışma (kuyruk ucu kuralı dahil) çalışıyor.
+- [x] Menü, Oyun, Duraklat, Game Over ve Ayarlar ekranları tamamlandı.
+- [x] Power-up'lar, kombo sistemi ve engel haritaları eklendi.
+- [x] Yumuşak enterpolasyon, parçacıklar, ekran sarsıntısı, ses/müzik ve titreşim eklendi.
 
 ### Faz 5 — Görsel, Ses ve Mobil UX
-- [ ] Türkçe karakter destekli `.ttf` font yüklendi.
-- [ ] Sesler `static` (SFX) / `stream` (müzik `.ogg`) olarak ayrıldı.
-- [ ] Swipe ve D-Pad kontrol seçenekleri çalışıyor; butonlar Safe Area içinde.
-- [ ] Kullanılan tüm harici varlıkların lisans uyumu kontrol edildi.
+- [x] Türkçe karakter destekli `.ttf` font yüklendi. *(`assets/fonts/cascadia_mono.ttf`, `src/core/font_manager.lua`)*
+- [x] Sesler `static` (SFX) / `stream` (müzik `.ogg`) olarak ayrıldı. *(`assets/audio/sfx/*.wav` + `assets/audio/music/bgm.ogg`, 6 seslik havuz)*
+- [x] Swipe ve D-Pad kontrol seçenekleri çalışıyor; butonlar Safe Area içinde. *(Tüm butonlar >= 46px)*
+- [x] Kullanılan tüm harici varlıkların lisans uyumu kontrol edildi. *(Bkz. `assets/LICENSES.md`)*
 
 ### Faz 6 — Test ve Optimizasyon
 - [ ] 10 kritik uç durum otomatik birim testleriyle doğrulandı.
