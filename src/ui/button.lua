@@ -1,5 +1,5 @@
--- Faz 5: Masaüstü (Fare) + Mobil (Dokunmatik) Uyumlu Buton Bileşeni
--- Sanal koordinat sisteminde (540 x 960) çalışır; minimum 44px mobil dokunma hedefini destekler.
+-- Modern Glassmorphic Arcade Buton Bileşeni
+-- Masaüstü (Fare) + Mobil (Dokunmatik) uyumlu; 540 x 960 sanal koordinat sistemi, >=44px dokunma hedefi.
 
 local Config = require("src.config")
 
@@ -14,13 +14,17 @@ function Button.new(opts)
         width = opts.width or 200,
         height = opts.height or 52,
         label = opts.label or "Button",
+        subtitle = opts.subtitle,
         onClick = opts.onClick,
         drawIcon = opts.drawIcon,
         bgColor = opts.bgColor or Config.COLORS.BOARD_TILE_B,
         hoverColor = opts.hoverColor or Config.COLORS.BOARD_BORDER,
         pressedColor = opts.pressedColor or Config.COLORS.SNAKE_BODY,
         borderColor = opts.borderColor or Config.COLORS.BOARD_BORDER,
+        accentColor = opts.accentColor,
         textColor = opts.textColor or Config.COLORS.TEXT_PRIMARY,
+        active = opts.active and true or false,
+        disabled = opts.disabled and true or false,
         hovered = false,
         pressed = false,
         activePointerId = nil,
@@ -70,10 +74,14 @@ function Button:reset()
     self.activePointerId = nil
 end
 
-function Button:draw(font)
+function Button:draw(font, subFont)
     if not (love and love.graphics) then
         return
     end
+
+    local yOff = self.pressed and 2 or 0
+    local x, y, w, h = self.x, self.y + yOff, self.width, self.height
+    local radius = 12
 
     local fill = self.bgColor
     if self.pressed then
@@ -82,20 +90,43 @@ function Button:draw(font)
         fill = self.hoverColor
     end
 
-    love.graphics.setColor(fill)
-    love.graphics.rectangle("fill", self.x, self.y, self.width, self.height, 10, 10)
+    local glowCol = self.accentColor or (self.active and Config.COLORS.SNAKE_HEAD) or (self.hovered and self.borderColor) or nil
 
-    -- İnce üst vurgu çizgisi (modern arcade derinliği)
+    -- Yumuşak alt gölge (derinlik hissi)
     if not self.pressed then
-        love.graphics.setColor(1, 1, 1, 0.08)
-        love.graphics.rectangle("fill", self.x + 4, self.y + 3, self.width - 8, 4, 3, 3)
+        love.graphics.setColor(0, 0, 0, 0.36)
+        love.graphics.rectangle("fill", x + 1, y + 4, w, h, radius, radius)
     end
 
-    love.graphics.setColor(self.borderColor)
-    love.graphics.setLineWidth(2)
-    love.graphics.rectangle("line", self.x, self.y, self.width, self.height, 10, 10)
+    -- Aktif veya hover durumunda dış neon parıltı
+    if glowCol and not self.disabled then
+        local glowAlpha = self.active and 0.24 or 0.14
+        love.graphics.setColor(glowCol[1], glowCol[2], glowCol[3], glowAlpha)
+        love.graphics.rectangle("fill", x - 3, y - 3, w + 6, h + 6, radius + 3, radius + 3)
+    end
 
-    love.graphics.setColor(self.textColor)
+    -- Ana gövde
+    local alphaMult = self.disabled and 0.50 or 1.0
+    love.graphics.setColor(fill[1], fill[2], fill[3], (fill[4] or 1.0) * alphaMult)
+    love.graphics.rectangle("fill", x, y, w, h, radius, radius)
+
+    -- Glassmorphic üst parlama bandı
+    if not self.pressed then
+        love.graphics.setColor(1, 1, 1, 0.09 * alphaMult)
+        love.graphics.rectangle("fill", x + 3, y + 2, w - 6, h * 0.42, radius - 2, radius - 2)
+    end
+
+    -- Kenar çizgisi
+    local bCol = (self.active and (self.accentColor or Config.COLORS.SNAKE_HEAD))
+        or (self.hovered and (self.accentColor or Config.COLORS.TEXT_PRIMARY))
+        or self.borderColor
+    love.graphics.setColor(bCol[1], bCol[2], bCol[3], (self.active and 0.95 or 0.72) * alphaMult)
+    love.graphics.setLineWidth(self.active and 2.4 or 1.6)
+    love.graphics.rectangle("line", x, y, w, h, radius, radius)
+
+    -- İçerik (ikon veya metin)
+    local tc = self.textColor
+    love.graphics.setColor(tc[1], tc[2], tc[3], (tc[4] or 1.0) * alphaMult)
     if self.drawIcon then
         self.drawIcon(self)
     else
@@ -104,8 +135,19 @@ function Button:draw(font)
         end
         local activeFont = love.graphics.getFont()
         local fh = activeFont and activeFont:getHeight() or 14
-        local textY = self.y + (self.height - fh) / 2
-        love.graphics.printf(self.label, self.x, textY, self.width, "center")
+
+        if self.subtitle then
+            local textY = y + (h - fh) / 2 - 7
+            love.graphics.printf(self.label, x + 6, textY, w - 12, "center")
+            if subFont and love.graphics.setFont then
+                love.graphics.setFont(subFont)
+            end
+            love.graphics.setColor(Config.COLORS.TEXT_MUTED[1], Config.COLORS.TEXT_MUTED[2], Config.COLORS.TEXT_MUTED[3], 0.9 * alphaMult)
+            love.graphics.printf(self.subtitle, x + 6, textY + fh + 1, w - 12, "center")
+        else
+            local textY = y + (h - fh) / 2
+            love.graphics.printf(self.label, x + 6, textY, w - 12, "center")
+        end
     end
 end
 

@@ -1,9 +1,10 @@
--- Faz 5: Üst HUD (Skor, Kombo Çubuğu, Aktif Power-Up Süreleri, Duraklat Butonu)
+-- Modern Üst HUD (Skor, Süre/Bölüm Hedefi, Kombo Çubuğu, Aktif Power-Up Rozetleri, Duraklat)
 -- ve Alt Kontrol Alanı (Etkileşimli D-Pad veya Swipe Rehberi)
 -- Tüm butonlar >= 46px (mobil 44-48dp standardı) ve Safe Area içinde konumlanır.
 
 local Config = require("src.config")
 local Button = require("src.ui.button")
+local Levels = require("src.game.levels")
 
 local Hud = {}
 Hud.__index = Hud
@@ -11,13 +12,15 @@ Hud.__index = Hud
 local POWERUP_META = {
     ghost = { label = "GHOST", color = Config.COLORS.POWERUP_GHOST },
     slow = { label = "SLOW", color = Config.COLORS.POWERUP_SLOW },
+    magnet = { label = "MAGNET", color = Config.COLORS.POWERUP_MAGNET },
     double_score = { label = "2X", color = Config.COLORS.POWERUP_DOUBLE },
+    shield = { label = "SHIELD", color = Config.COLORS.POWERUP_SHIELD },
 }
 
 local function makeArrowDrawer(dir)
     return function(btn)
         local cx = btn.x + btn.width / 2
-        local cy = btn.y + btn.height / 2
+        local cy = btn.y + btn.height / 2 + (btn.pressed and 2 or 0)
         local s = 11
         if dir == "up" then
             love.graphics.polygon("fill", cx, cy - s, cx + s, cy + s * 0.75, cx - s, cy + s * 0.75)
@@ -38,9 +41,10 @@ function Hud.new(opts)
         onDirection = opts.onDirection,
         pauseBtn = nil,
         dpadButtons = {},
+        displayedScore = 0,
     }, Hud)
 
-    -- Üst sağ PAUSE butonu (92x46 -> mobil 44-48dp dokunma hedefine uygun, y: 12..58)
+    -- Üst sağ PAUSE butonu (92x46 -> y: 12..58, power-up bandı y=64 üstünde)
     self.pauseBtn = Button.new({
         x = Config.SCREEN.VIRTUAL_WIDTH - 122,
         y = 12,
@@ -95,6 +99,24 @@ function Hud:resetInputs()
     end
 end
 
+function Hud:resetDisplay()
+    self.displayedScore = 0
+end
+
+function Hud:update(dt, sim)
+    if not sim or type(dt) ~= "number" or dt <= 0 then
+        return
+    end
+    local target = sim.score or 0
+    if self.displayedScore < target then
+        local diff = target - self.displayedScore
+        local step = math.max(1, diff * math.min(1, dt * 14))
+        self.displayedScore = math.min(target, self.displayedScore + step)
+    elseif self.displayedScore > target then
+        self.displayedScore = target
+    end
+end
+
 function Hud:pointerMoved(vx, vy, controlMode)
     self.pauseBtn:pointerMoved(vx, vy)
     if controlMode == "dpad" then
@@ -111,7 +133,6 @@ function Hud:pointerPressed(vx, vy, pointerId, controlMode)
     if controlMode == "dpad" then
         for _, btn in ipairs(self.dpadButtons) do
             if btn:pointerPressed(vx, vy, pointerId) then
-                -- D-Pad yönü basıldığı anda gecikmesiz tetiklenir
                 if self.onDirection then
                     self.onDirection(btn.direction)
                 end
@@ -143,22 +164,46 @@ function Hud:draw(sim, highScore, controlMode, fonts)
 
     local hud = Config.LAYOUT.HUD
     local controls = Config.LAYOUT.CONTROLS
+    local shownScore = math.floor(self.displayedScore + 0.5)
 
-    -- Üst HUD paneli
-    love.graphics.setColor(Config.COLORS.BOARD_TILE_A)
+    -- Modern koyu HUD paneli + alt neon çizgi
+    love.graphics.setColor(0.068, 0.088, 0.138, 0.98)
     love.graphics.rectangle("fill", hud.x, hud.y, hud.width, hud.height)
+    love.graphics.setColor(Config.COLORS.BOARD_BORDER[1], Config.COLORS.BOARD_BORDER[2], Config.COLORS.BOARD_BORDER[3], 0.45)
+    love.graphics.rectangle("fill", 0, hud.height - 2, hud.width, 2)
 
-    -- Üst band (y: 10..62): Skor, En İyi Skor, Mod/Harita/Hız
+    -- Üst band: Skor + Mod-özel bilgi
     if fonts then fonts:set("heading") end
     love.graphics.setColor(Config.COLORS.TEXT_PRIMARY)
-    love.graphics.print(string.format("SCORE: %d", sim.score), 30, 10)
+    love.graphics.print(string.format("SCORE: %d", shownScore), 30, 10)
+
+    -- Zamana Karşı geri sayım rozeti
+    if sim:isTimedMode() and sim.timeRemaining ~= nil then
+        local tr = sim.timeRemaining
+        local urgent = tr <= 10.0
+        local blink = urgent and (math.sin((sim.elapsedTime or 0) * 14.0) < 0)
+        local tCol = urgent and Config.COLORS.FOOD_STANDARD or Config.COLORS.ACCENT_TIME
+        love.graphics.setColor(tCol[1], tCol[2], tCol[3], blink and 0.45 or 1.0)
+        love.graphics.print(string.format("%.1fs", tr), 240, 10)
+    elseif sim:isCampaignMode() and sim.campaignTargetFood then
+        love.graphics.setColor(Config.COLORS.ACCENT_CAMP)
+        love.graphics.print(
+            string.format("LVL %d/%d", sim.campaignLevel, Levels.getCampaignCount()),
+            235,
+            10
+        )
+    elseif sim:isZenMode() then
+        love.graphics.setColor(Config.COLORS.ACCENT_ZEN)
+        love.graphics.print("ZEN", 250, 10)
+    end
 
     if fonts then fonts:set("small") end
     love.graphics.setColor(Config.COLORS.TEXT_MUTED)
+    local modeLabel = (Config.MODES[sim.mode] and Config.MODES[sim.mode].label) or string.upper(sim.mode)
     love.graphics.print(
         string.format("BEST: %d  |  %s  |  %s  |  %.1f/s",
             highScore or 0,
-            string.upper(sim.mode),
+            modeLabel,
             string.upper(sim.map or "open"),
             sim:getCellsPerSecond()
         ),
@@ -166,7 +211,25 @@ function Hud:draw(sim, highScore, controlMode, fonts)
         40
     )
 
-    -- Alt band (y: 95..112): Kombo çubuğu (Power-Up rozetlerinden tamamen ayrı)
+    -- Bölüm Modu hedef yem çubuğu (sol orta band)
+    if sim:isCampaignMode() and sim.campaignTargetFood then
+        local ratio = math.max(0, math.min(1, sim.standardFoodEaten / sim.campaignTargetFood))
+        local bx, by, bw, bh = 30, 68, 165, 14
+        love.graphics.setColor(Config.COLORS.BOARD_TILE_B)
+        love.graphics.rectangle("fill", bx, by, bw, bh, 5, 5)
+        love.graphics.setColor(Config.COLORS.ACCENT_CAMP)
+        love.graphics.rectangle("fill", bx, by, bw * ratio, bh, 5, 5)
+        love.graphics.setColor(Config.COLORS.TEXT_PRIMARY)
+        love.graphics.printf(
+            string.format("%d / %d", sim.standardFoodEaten, sim.campaignTargetFood),
+            bx,
+            by - 1,
+            bw,
+            "center"
+        )
+    end
+
+    -- Alt band (y: 95..112): Kombo çubuğu
     if sim.comboTimer and sim.comboTimer > 0 then
         local ratio = math.max(0, math.min(1, sim.comboTimer / Config.SCORING.COMBO_WINDOW_SEC))
         local barX = 30
@@ -177,6 +240,8 @@ function Hud:draw(sim, highScore, controlMode, fonts)
 
         love.graphics.setColor(Config.COLORS.BOARD_TILE_B)
         love.graphics.rectangle("fill", barX, barY, barW, barH, 4, 4)
+        love.graphics.setColor(comboColor[1], comboColor[2], comboColor[3], 0.30)
+        love.graphics.rectangle("fill", barX - 2, barY - 2, barW * ratio + 4, barH + 4, 6, 6)
         love.graphics.setColor(comboColor)
         love.graphics.rectangle("fill", barX, barY, barW * ratio, barH, 4, 4)
 
@@ -185,8 +250,16 @@ function Hud:draw(sim, highScore, controlMode, fonts)
         love.graphics.print(string.format("x%d COMBO", sim.comboMultiplier), barX + barW + 8, barY - 3)
     end
 
-    -- Orta band (y: 64..88): Aktif süreli Power-Up rozetleri (3 rozet aynı anda çakışmasız sığar)
+    -- Orta band (y: 64..88): Aktif Power-Up rozetleri
     local activeList = sim.powerups:getActiveList()
+    if sim.shieldActive then
+        activeList[#activeList + 1] = {
+            id = "shield",
+            remainingSec = 0,
+            isWarning = false,
+            isCharge = true,
+        }
+    end
     if sim.ghostGraceActive and not sim.powerups:isActive("ghost") then
         activeList[#activeList + 1] = {
             id = "ghost",
@@ -200,7 +273,7 @@ function Hud:draw(sim, highScore, controlMode, fonts)
     local pillRightX = Config.SCREEN.VIRTUAL_WIDTH - 30
     local pillY = 64
     local pillH = 24
-    local pillW = 92
+    local pillW = 90
     for i = #activeList, 1, -1 do
         local entry = activeList[i]
         local meta = POWERUP_META[entry.id]
@@ -215,11 +288,16 @@ function Hud:draw(sim, highScore, controlMode, fonts)
             love.graphics.setLineWidth(1.5)
             love.graphics.rectangle("line", px, pillY, pillW, pillH, 6, 6)
 
-            local txt = entry.isGrace
-                and "GHOST!"
-                or string.format("%s %.1fs", meta.label, entry.remainingSec)
+            local txt
+            if entry.isGrace then
+                txt = "GHOST!"
+            elseif entry.isCharge then
+                txt = "SHIELD"
+            else
+                txt = string.format("%s %.1f", meta.label, entry.remainingSec)
+            end
             love.graphics.printf(txt, px, pillY + 4, pillW, "center")
-            pillRightX = px - 8
+            pillRightX = px - 6
         end
     end
 
@@ -227,8 +305,10 @@ function Hud:draw(sim, highScore, controlMode, fonts)
     self.pauseBtn:draw(fonts and fonts:get("body") or nil)
 
     -- Alt kontrol alanı
-    love.graphics.setColor(Config.COLORS.BOARD_TILE_A)
+    love.graphics.setColor(0.068, 0.088, 0.138, 0.98)
     love.graphics.rectangle("fill", controls.x, controls.y, controls.width, controls.height)
+    love.graphics.setColor(Config.COLORS.BOARD_BORDER[1], Config.COLORS.BOARD_BORDER[2], Config.COLORS.BOARD_BORDER[3], 0.45)
+    love.graphics.rectangle("fill", 0, controls.y, controls.width, 2)
 
     if controlMode == "dpad" then
         for _, btn in ipairs(self.dpadButtons) do
@@ -236,10 +316,10 @@ function Hud:draw(sim, highScore, controlMode, fonts)
         end
     else
         love.graphics.setColor(Config.COLORS.BOARD_TILE_B)
-        love.graphics.rectangle("fill", 30, controls.y + 18, controls.width - 60, controls.height - 36, 12, 12)
-        love.graphics.setColor(Config.COLORS.BOARD_BORDER)
+        love.graphics.rectangle("fill", 30, controls.y + 18, controls.width - 60, controls.height - 36, 14, 14)
+        love.graphics.setColor(Config.COLORS.BOARD_BORDER[1], Config.COLORS.BOARD_BORDER[2], Config.COLORS.BOARD_BORDER[3], 0.7)
         love.graphics.setLineWidth(1.5)
-        love.graphics.rectangle("line", 30, controls.y + 18, controls.width - 60, controls.height - 36, 12, 12)
+        love.graphics.rectangle("line", 30, controls.y + 18, controls.width - 60, controls.height - 36, 14, 14)
         if fonts then fonts:set("body") end
         love.graphics.setColor(Config.COLORS.TEXT_PRIMARY)
         love.graphics.printf(
