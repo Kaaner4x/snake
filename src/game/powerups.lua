@@ -1,4 +1,4 @@
--- Faz 3: Aktif Power-Up Süre Yöneticisi İskeleti (Saf Lua — LÖVE bağımsız)
+-- Faz 4: Aktif Power-Up Süre Yöneticisi (Saf Lua — LÖVE bağımsız)
 -- Aynı power-up tekrar alınırsa üst üste eklenmez, tam süresine yenilenir (refresh).
 
 local Config = require("src.config")
@@ -26,17 +26,23 @@ function Powerups:activate(id)
 end
 
 function Powerups:update(dt)
-    if dt <= 0 then
-        return
+    local expired = {}
+    if not dt or dt <= 0 then
+        return expired
     end
-    for id, remaining in pairs(self.active) do
-        local nextVal = remaining - dt
-        if nextVal <= 0 then
-            self.active[id] = nil
-        else
-            self.active[id] = nextVal
+    for _, id in ipairs(Config.POWERUPS.ITEM_ORDER) do
+        local remaining = self.active[id]
+        if remaining then
+            local nextVal = remaining - dt
+            if nextVal <= 0 then
+                self.active[id] = nil
+                expired[#expired + 1] = id
+            else
+                self.active[id] = nextVal
+            end
         end
     end
+    return expired
 end
 
 function Powerups:isActive(id)
@@ -45,6 +51,35 @@ end
 
 function Powerups:getRemaining(id)
     return self.active[id] or 0
+end
+
+function Powerups:isWarning(id)
+    local remaining = self.active[id]
+    if not remaining or remaining <= 0 then
+        return false
+    end
+    local def = Config.POWERUPS.ITEMS[id]
+    local warningSec = (def and def.warningSec) or Config.POWERUPS.DEFAULT_WARNING_SEC
+    return remaining <= warningSec
+end
+
+function Powerups:getActiveList()
+    local list = {}
+    for _, id in ipairs(Config.POWERUPS.ITEM_ORDER) do
+        local remaining = self.active[id]
+        if remaining and remaining > 0 then
+            local def = Config.POWERUPS.ITEMS[id]
+            local warningSec = (def and def.warningSec) or Config.POWERUPS.DEFAULT_WARNING_SEC
+            list[#list + 1] = {
+                id = id,
+                remainingSec = remaining,
+                durationSec = (def and def.durationSec) or remaining,
+                warningSec = warningSec,
+                isWarning = remaining <= warningSec,
+            }
+        end
+    end
+    return list
 end
 
 function Powerups:getSpeedMultiplier()

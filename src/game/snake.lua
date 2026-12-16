@@ -138,4 +138,28 @@ function Snake:advance(nextCol, nextRow, didWrap)
     return removedTail
 end
 
+function Snake:shrink(count)
+    local removed = {}
+    if not count or count <= 0 then
+        return removed
+    end
+
+    local removable = math.max(0, #self.segments - self.minLength)
+    local toRemove = math.min(count, removable)
+    for _ = 1, toRemove do
+        local seg = table.remove(self.segments)
+        if seg then
+            removed[#removed + 1] = seg
+        end
+    end
+
+    if toRemove > 0 then
+        while #self.prevSegments > #self.segments do
+            table.remove(self.prevSegments)
+        end
+    end
+
+    return removed
+end
+
 return Snake
