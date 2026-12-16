@@ -14,6 +14,7 @@ return function(t)
             "src/game/snake.lua",
             "src/game/food_spawner.lua",
             "src/game/powerups.lua",
+            "src/game/levels.lua",
             "src/game/simulation.lua",
         }
         for _, relPath in ipairs(gameFiles) do
@@ -359,10 +360,12 @@ return function(t)
             "src.core.input",
             "src.core.save_manager",
             "src.core.audio_manager",
+            "src.core.font_manager",
             "src.game.board",
             "src.game.snake",
             "src.game.food_spawner",
             "src.game.powerups",
+            "src.game.levels",
             "src.game.simulation",
             "src.render.board_renderer",
             "src.render.snake_renderer",
