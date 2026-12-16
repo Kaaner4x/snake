@@ -1,4 +1,4 @@
--- Faz 3: İnce Giriş Noktası (main.lua)
+-- Faz 5: İnce Giriş Noktası (main.lua)
 -- Yalnızca yöneticileri başlatır ve LÖVE callback'lerini ilgili katmanlara iletir.
 
 local Config = require("src.config")
@@ -7,6 +7,7 @@ local Viewport = require("src.core.viewport")
 local Input = require("src.core.input")
 local SaveManager = require("src.core.save_manager")
 local AudioManager = require("src.core.audio_manager")
+local FontManager = require("src.core.font_manager")
 
 local MenuState = require("src.states.menu_state")
 local PlayState = require("src.states.play_state")
@@ -20,11 +21,16 @@ function love.load()
     app.viewport = Viewport.new(Config.SCREEN.VIRTUAL_WIDTH, Config.SCREEN.VIRTUAL_HEIGHT)
     app.viewport:update()
 
+    app.fonts = FontManager.new()
+    app.fonts:load()
+
     app.saveManager = SaveManager.new()
     app.saveManager:load()
 
     app.audioManager = AudioManager.new()
+    app.audioManager:loadDefaultAudio()
     app.audioManager:syncFromSettings(app.saveManager:getSettings())
+    app.audioManager:playMusic("bgm")
 
     app.input = Input.new({
         controlMode = app.saveManager:getSettings().controlMode,

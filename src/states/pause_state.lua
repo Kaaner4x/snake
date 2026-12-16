@@ -1,10 +1,16 @@
--- Faz 3: Duraklatma Ekranı İskeleti (PauseState — PlayState üstünde overlay)
+-- Faz 4: Duraklatma Ekranı (PauseState — PlayState üstünde overlay)
 
 local Config = require("src.config")
 local Button = require("src.ui.button")
 
 local PauseState = {}
 PauseState.__index = PauseState
+
+local function playClick(app)
+    if app and app.audioManager then
+        app.audioManager:playSfx("click")
+    end
+end
 
 function PauseState.new(app)
     local self = setmetatable({
@@ -23,6 +29,7 @@ function PauseState.new(app)
             label = "RESUME",
             bgColor = Config.COLORS.SNAKE_BODY,
             onClick = function()
+                playClick(self.app)
                 self.app.stateManager:pop()
             end,
         }),
@@ -33,9 +40,11 @@ function PauseState.new(app)
             height = 52,
             label = "RESTART",
             onClick = function()
+                playClick(self.app)
                 local playState = self.app.states.play
-                local mode = playState and playState.sim and playState.sim.mode or nil
-                self.app.stateManager:switch(playState, mode and { mode = mode } or nil)
+                local sim = playState and playState.sim
+                local params = sim and { mode = sim.mode, map = sim.map } or nil
+                self.app.stateManager:switch(playState, params)
             end,
         }),
         Button.new({
@@ -45,6 +54,7 @@ function PauseState.new(app)
             height = 52,
             label = "MAIN MENU",
             onClick = function()
+                playClick(self.app)
                 self.app.stateManager:switch(self.app.states.menu)
             end,
         }),
@@ -57,6 +67,7 @@ function PauseState:enter()
     self.app.input:resetTouch()
     self.app.input:setCallbacks(nil, function(action)
         if action == "pause" or action == "back" or action == "confirm" then
+            playClick(self.app)
             self.app.stateManager:pop()
         end
     end)
@@ -72,15 +83,18 @@ end
 function PauseState:draw()
     local w = Config.SCREEN.VIRTUAL_WIDTH
     local h = Config.SCREEN.VIRTUAL_HEIGHT
+    local fonts = self.app.fonts
 
-    love.graphics.setColor(0, 0, 0, 0.65)
+    love.graphics.setColor(0, 0, 0, 0.72)
     love.graphics.rectangle("fill", 0, 0, w, h)
 
+    if fonts then fonts:set("title") end
     love.graphics.setColor(Config.COLORS.TEXT_PRIMARY)
-    love.graphics.printf("PAUSED", 0, 310, w, "center")
+    love.graphics.printf("PAUSED", 0, 295, w, "center")
 
+    local btnFont = fonts and fonts:get("button") or nil
     for _, btn in ipairs(self.buttons) do
-        btn:draw()
+        btn:draw(btnFont)
     end
 end
 

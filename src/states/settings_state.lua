@@ -1,10 +1,16 @@
--- Faz 3: Ayarlar Ekranı İskeleti (SettingsState)
+-- Faz 4: Ayarlar Ekranı (SettingsState)
 
 local Config = require("src.config")
 local Button = require("src.ui.button")
 
 local SettingsState = {}
 SettingsState.__index = SettingsState
+
+local function playClick(app)
+    if app and app.audioManager then
+        app.audioManager:playSfx("click")
+    end
+end
 
 function SettingsState.new(app)
     local self = setmetatable({
@@ -27,6 +33,7 @@ function SettingsState.new(app)
             self.app.audioManager:syncFromSettings(s)
             self.app.saveManager:save()
             self:refreshLabels()
+            playClick(self.app)
         end,
     })
 
@@ -37,6 +44,7 @@ function SettingsState.new(app)
         height = 50,
         label = "MUSIC: ON",
         onClick = function()
+            playClick(self.app)
             local s = self.app.saveManager:getSettings()
             s.music = not s.music
             self.app.audioManager:syncFromSettings(s)
@@ -52,8 +60,10 @@ function SettingsState.new(app)
         height = 50,
         label = "VIBRATION: ON",
         onClick = function()
+            playClick(self.app)
             local s = self.app.saveManager:getSettings()
             s.vibration = not s.vibration
+            self.app.audioManager:syncFromSettings(s)
             self.app.saveManager:save()
             self:refreshLabels()
         end,
@@ -66,6 +76,7 @@ function SettingsState.new(app)
         height = 50,
         label = "CONTROL: SWIPE",
         onClick = function()
+            playClick(self.app)
             local s = self.app.saveManager:getSettings()
             s.controlMode = (s.controlMode == "swipe") and "dpad" or "swipe"
             self.app.input:setControlMode(s.controlMode)
@@ -81,6 +92,7 @@ function SettingsState.new(app)
         height = 52,
         label = "BACK",
         onClick = function()
+            playClick(self.app)
             self.app.stateManager:pop()
         end,
     })
@@ -102,6 +114,7 @@ function SettingsState:enter()
     self.app.input:resetTouch()
     self.app.input:setCallbacks(nil, function(action)
         if action == "back" then
+            playClick(self.app)
             self.app.stateManager:pop()
         end
     end)
@@ -117,15 +130,18 @@ end
 function SettingsState:draw()
     local w = Config.SCREEN.VIRTUAL_WIDTH
     local h = Config.SCREEN.VIRTUAL_HEIGHT
+    local fonts = self.app.fonts
 
     love.graphics.setColor(Config.COLORS.BACKGROUND)
     love.graphics.rectangle("fill", 0, 0, w, h)
 
+    if fonts then fonts:set("title") end
     love.graphics.setColor(Config.COLORS.TEXT_PRIMARY)
-    love.graphics.printf("SETTINGS", 0, 210, w, "center")
+    love.graphics.printf("SETTINGS", 0, 195, w, "center")
 
+    local btnFont = fonts and fonts:get("button") or nil
     for _, btn in ipairs(self.buttons) do
-        btn:draw()
+        btn:draw(btnFont)
     end
 end
 
