@@ -14,6 +14,9 @@ local PlayState = require("src.states.play_state")
 local PauseState = require("src.states.pause_state")
 local GameOverState = require("src.states.gameover_state")
 local SettingsState = require("src.states.settings_state")
+local SkinsState = require("src.states.skins_state")
+local QuestsState = require("src.states.quests_state")
+local StatsState = require("src.states.stats_state")
 
 local app = {}
 
@@ -43,6 +46,9 @@ function love.load()
         pause = PauseState.new(app),
         gameover = GameOverState.new(app),
         settings = SettingsState.new(app),
+        skins = SkinsState.new(app),
+        quests = QuestsState.new(app),
+        stats = StatsState.new(app),
     }
 
     app.stateManager:switch(app.states.menu)
