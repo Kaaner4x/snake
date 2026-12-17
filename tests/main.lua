@@ -69,6 +69,7 @@ function love.load()
         "tests.test_mechanics",
         "tests.test_assets_ui",
         "tests.test_boost_features",
+        "tests.test_advanced_systems",
     }
 
     for _, modName in ipairs(modules) do
