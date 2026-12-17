@@ -107,8 +107,19 @@ local Config = {
         SPAWN_MAX_FOOD_INTERVAL = 6,
 
         -- Deterministik ağırlıklı seçim için sabit sıra (pairs() hash sırasına bağlı kalmamak için)
-        -- Ağırlık toplamı: shrink hariç 90, shrink dahil 100
-        ITEM_ORDER = { "golden_food", "ghost", "slow", "magnet", "shield", "double_score", "shrink" },
+        -- Ağırlık toplamı: shrink hariç 92, shrink dahil 100
+        ITEM_ORDER = {
+            "golden_food",
+            "ghost",
+            "slow",
+            "magnet",
+            "shield",
+            "reverse_fruit",
+            "frenzy_fruit",
+            "poison_fruit",
+            "double_score",
+            "shrink",
+        },
 
         ITEMS = {
             golden_food = {
@@ -118,7 +129,7 @@ local Config = {
                 growth = 1,
                 boardLifetimeSec = 6.0,
                 warningSec = DEFAULT_WARNING_SEC,
-                spawnWeight = 25,
+                spawnWeight = 16,
             },
             ghost = {
                 id = "ghost",
@@ -127,7 +138,7 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 expiryGraceMaxTicks = 3,
-                spawnWeight = 15,
+                spawnWeight = 12,
             },
             slow = {
                 id = "slow",
@@ -136,7 +147,7 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 speedMultiplier = SLOW_MULTIPLIER,
-                spawnWeight = 15,
+                spawnWeight = 10,
             },
             magnet = {
                 id = "magnet",
@@ -145,7 +156,7 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 radius = 2,
-                spawnWeight = 12,
+                spawnWeight = 10,
             },
             shield = {
                 id = "shield",
@@ -153,7 +164,7 @@ local Config = {
                 invulnDurationSec = 1.0,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 warningSec = DEFAULT_WARNING_SEC,
-                spawnWeight = 13,
+                spawnWeight = 10,
             },
             double_score = {
                 id = "double_score",
@@ -162,7 +173,35 @@ local Config = {
                 warningSec = DEFAULT_WARNING_SEC,
                 boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
                 scoreMultiplier = DOUBLE_SCORE_MULTIPLIER,
+                spawnWeight = 8,
+            },
+            reverse_fruit = {
+                id = "reverse_fruit",
+                kind = "instant",
+                points = 30,
+                boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
+                warningSec = DEFAULT_WARNING_SEC,
                 spawnWeight = 10,
+            },
+            frenzy_fruit = {
+                id = "frenzy_fruit",
+                kind = "instant",
+                points = 25,
+                spawnCount = 3,
+                extraFoodLifetimeSec = 8.0,
+                boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
+                warningSec = DEFAULT_WARNING_SEC,
+                spawnWeight = 8,
+            },
+            poison_fruit = {
+                id = "poison_fruit",
+                kind = "timed",
+                points = 60,
+                durationSec = 4.0,
+                energyBonus = 50,
+                boardLifetimeSec = DEFAULT_BOARD_LIFETIME_SEC,
+                warningSec = DEFAULT_WARNING_SEC,
+                spawnWeight = 6,
             },
             shrink = {
                 id = "shrink",
@@ -173,6 +212,63 @@ local Config = {
                 spawnWeight = 10,
             },
         },
+    },
+
+    -- Aktif Yetenekler (Turbo Dash & Şok Dalgası)
+    ABILITIES = {
+        MAX_ENERGY = 100,
+        FOOD_ENERGY = 20,
+        GOLDEN_ENERGY = 35,
+        RIVAL_KILL_ENERGY = 40,
+        DASH = {
+            cost = 35,
+            durationSec = 1.6,
+            speedMultiplier = 1.85,
+        },
+        SHOCKWAVE = {
+            cost = 60,
+            radius = 3,
+            bossDamage = 2,
+        },
+    },
+
+    -- Roguelite Seviye Atlama Kartları
+    CARDS = {
+        FOOD_PER_LEVEL_UP = 8,
+        DRAFT_SIZE = 3,
+    },
+
+    -- Dinamik Harita Mekanikleri
+    DYNAMIC_MAP = {
+        SPEED_PAD_DURATION_SEC = 1.4,
+        SPEED_PAD_MULTIPLIER = 1.45,
+        SPEED_PAD_BONUS_POINTS = 10,
+        ICE_SLIDE_MULTIPLIER = 1.30,
+        BREAKABLE_POINTS = 15,
+        LASER_OFF_SEC = 3.2,
+        LASER_WARN_SEC = 1.2,
+        LASER_ACTIVE_SEC = 1.8,
+        STORM_INTERVAL_SEC = 22.0,
+        STORM_WARN_SEC = 4.0,
+        STORM_MAX_SHRINK = 3,
+    },
+
+    -- AI Rakip Yılanlar ve Boss
+    AI_RIVAL = {
+        INITIAL_LENGTH = 4,
+        RESPAWN_DELAY_SEC = 8.0,
+        KILL_POINTS = 60,
+        MOVE_EVERY_TICKS = 1,
+    },
+
+    BOSS = {
+        NAME = "MECHA SERPENT",
+        MAX_HP = 6,
+        IDLE_SEC = 3.0,
+        WARN_SEC = 1.4,
+        FIRE_SEC = 1.5,
+        DEFEAT_POINTS = 300,
+        CORE_DAMAGE = 1,
     },
 
     -- Işınlanma Portalları
@@ -244,11 +340,11 @@ local Config = {
     -- Bölüm Modu (Campaign) Seviyeleri
     CAMPAIGN = {
         LEVELS = {
-            { level = 1, name = "LEVEL 1: TRAINING", map = "open", targetFood = 10, baseSpeed = 6.5, portals = false, rewardCoins = 40 },
-            { level = 2, name = "LEVEL 2: CORNERS", map = "box", targetFood = 15, baseSpeed = 7.0, portals = true, rewardCoins = 60 },
-            { level = 3, name = "LEVEL 3: CORRIDORS", map = "corridors", targetFood = 20, baseSpeed = 7.5, portals = true, rewardCoins = 80 },
-            { level = 4, name = "LEVEL 4: CROSSFIRE", map = "cross", targetFood = 25, baseSpeed = 8.0, portals = true, rewardCoins = 100 },
-            { level = 5, name = "LEVEL 5: GRAND MASTER", map = "corridors", targetFood = 30, baseSpeed = 8.8, portals = true, rewardCoins = 150 },
+            { level = 1, name = "LEVEL 1: TRAINING", map = "open", targetFood = 10, baseSpeed = 6.5, portals = false, rivals = 0, boss = false, storm = false, rewardCoins = 40 },
+            { level = 2, name = "LEVEL 2: CORNERS", map = "box", targetFood = 15, baseSpeed = 7.0, portals = true, rivals = 0, boss = false, storm = false, rewardCoins = 60 },
+            { level = 3, name = "LEVEL 3: RIVAL HUNT", map = "corridors", targetFood = 20, baseSpeed = 7.5, portals = true, rivals = 1, boss = false, storm = false, rewardCoins = 80 },
+            { level = 4, name = "LEVEL 4: STORM CROSS", map = "cross", targetFood = 25, baseSpeed = 8.0, portals = true, rivals = 1, boss = false, storm = true, rewardCoins = 100 },
+            { level = 5, name = "LEVEL 5: MECHA BOSS", map = "open", targetFood = 30, baseSpeed = 8.4, portals = true, rivals = 1, boss = true, storm = false, rewardCoins = 200 },
         },
     },
 
@@ -350,6 +446,22 @@ local Config = {
         POWERUP_SHRINK = { 0.957, 0.447, 0.714, 1.0 }, -- #F472B6
         POWERUP_MAGNET = { 0.980, 0.280, 0.520, 1.0 }, -- #FA4785
         POWERUP_SHIELD = { 0.320, 0.920, 0.960, 1.0 }, -- #52EBF5
+        FRUIT_REVERSE  = { 0.080, 0.960, 0.780, 1.0 }, -- #14F5C7 (Tersine Meyve)
+        FRUIT_FRENZY   = { 1.000, 0.420, 0.160, 1.0 }, -- #FF6B29 (Çılgın Meyve)
+        FRUIT_POISON   = { 0.680, 0.220, 0.960, 1.0 }, -- #AD38F5 (Zehirli Meyve)
+        ABILITY_DASH   = { 1.000, 0.720, 0.120, 1.0 }, -- #FFB81F
+        ABILITY_BLAST  = { 0.180, 0.850, 1.000, 1.0 }, -- #2ED9FF
+        RIVAL_HEAD     = { 0.980, 0.300, 0.250, 1.0 }, -- #FA4D40
+        RIVAL_BODY     = { 0.780, 0.180, 0.240, 1.0 }, -- #C72E3D
+        BOSS_HEAD      = { 1.000, 0.180, 0.450, 1.0 }, -- #FF2E73
+        BOSS_BODY      = { 0.620, 0.140, 0.420, 1.0 }, -- #9E246B
+        BOSS_CORE      = { 1.000, 0.900, 0.220, 1.0 }, -- #FFE638
+        TILE_BREAKABLE = { 0.780, 0.460, 0.200, 1.0 }, -- #C77533
+        TILE_SPEED     = { 0.160, 0.940, 0.540, 1.0 }, -- #29F08A
+        TILE_ICE       = { 0.480, 0.860, 1.000, 1.0 }, -- #7ADBFF
+        LASER_WARN     = { 1.000, 0.780, 0.150, 1.0 }, -- #FFC726
+        LASER_BEAM     = { 1.000, 0.160, 0.300, 1.0 }, -- #FF294D
+        STORM_ZONE     = { 0.560, 0.120, 0.720, 1.0 }, -- #8F1FB8
         PORTAL_A       = { 0.133, 0.827, 0.933, 1.0 }, -- #22D3EE (Cyan)
         PORTAL_B       = { 0.851, 0.275, 0.937, 1.0 }, -- #D946EF (Magenta)
         ACCENT_ZEN     = { 0.380, 0.880, 0.750, 1.0 },

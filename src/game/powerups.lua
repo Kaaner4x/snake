@@ -16,12 +16,13 @@ function Powerups:reset()
     self.active = {}
 end
 
-function Powerups:activate(id)
+function Powerups:activate(id, durationMultiplier)
     local def = Config.POWERUPS.ITEMS[id]
     if not def or def.kind ~= "timed" or not def.durationSec then
         return false
     end
-    self.active[id] = def.durationSec
+    local mult = (type(durationMultiplier) == "number" and durationMultiplier > 0) and durationMultiplier or 1.0
+    self.active[id] = def.durationSec * mult
     return true
 end
 

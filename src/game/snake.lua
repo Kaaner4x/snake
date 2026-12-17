@@ -162,4 +162,60 @@ function Snake:shrink(count)
     return removed
 end
 
+-- Tersine Meyve (Reverse Fruit): Yılanın başı ve kuyruğu yer değiştirir,
+-- yeni baş kuyruk ucunun baktığı yöne doğru pürüzsüzce ilerler.
+function Snake:reverse()
+    local len = #self.segments
+    if len < 2 then
+        self.direction = OPPOSITE_DIRECTION[self.direction] or "left"
+        self.inputQueue = {}
+        return self.direction
+    end
+
+    local reversed = {}
+    for i = 1, len do
+        local src = self.segments[len - i + 1]
+        reversed[i] = { col = src.col, row = src.row }
+    end
+    self.segments = reversed
+    self.prevSegments = copySegments(self.segments)
+    self.wrappedLastTick = true
+    self.inputQueue = {}
+
+    local head = self.segments[1]
+    local neck = self.segments[2]
+    local dx = head.col - neck.col
+    local dy = head.row - neck.row
+
+    -- Wrap-around komşuluğu varsa yönü normalize et
+    if dx > 1 then
+        dx = -1
+    elseif dx < -1 then
+        dx = 1
+    end
+    if dy > 1 then
+        dy = -1
+    elseif dy < -1 then
+        dy = 1
+    end
+
+    if dx == 1 and dy == 0 then
+        self.direction = "right"
+    elseif dx == -1 and dy == 0 then
+        self.direction = "left"
+    elseif dx == 0 and dy == 1 then
+        self.direction = "down"
+    elseif dx == 0 and dy == -1 then
+        self.direction = "up"
+    else
+        self.direction = OPPOSITE_DIRECTION[self.direction] or "left"
+    end
+
+    return self.direction
+end
+
+function Snake.getOppositeDirection(dir)
+    return OPPOSITE_DIRECTION[dir] or dir
+end
+
 return Snake
