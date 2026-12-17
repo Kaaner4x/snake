@@ -20,6 +20,7 @@ local POWERUP_VISUALS = {
     shield = { label = "SHIELD!", color = Config.COLORS.POWERUP_SHIELD },
     double_score = { label = "2X SCORE!", color = Config.COLORS.POWERUP_DOUBLE },
     shrink = { label = "SHRINK!", color = Config.COLORS.POWERUP_SHRINK },
+    poison_fruit = { label = "INVERTED! +60", color = Config.COLORS.FRUIT_POISON },
 }
 
 local function hasGraphics()
@@ -64,6 +65,16 @@ function PlayState.new(app, opts)
                 self.app.input:triggerDirection(dir)
             elseif self.sim then
                 self.sim:enqueueDirection(dir)
+            end
+        end,
+        onDash = function()
+            if self.sim and not self.pendingGameOver and self.countdownTimer <= 0 then
+                self.sim:activateDash()
+            end
+        end,
+        onShockwave = function()
+            if self.sim and not self.pendingGameOver and self.countdownTimer <= 0 then
+                self.sim:activateShockwave()
             end
         end,
     })
@@ -275,9 +286,106 @@ function PlayState:processEvents(events)
             self.effects:triggerFlash(Config.COLORS.POWERUP_SHIELD, 0.22, 0.30)
             self.effects:triggerShake(0.24, 6.5)
             self.effects:addFloatingText(cx, cy - 14, "SHIELD SAVED!", Config.COLORS.POWERUP_SHIELD)
+            if self.app.shaderManager then self.app.shaderManager:triggerAberration(0.9) end
             if audio then
                 audio:playSfx("shrink", 1.25)
                 audio:vibrate(0.06)
+            end
+        elseif ev.type == "reverse_snake" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.FRUIT_REVERSE, 24)
+            self.effects:emitRing(cx, cy, Config.COLORS.FRUIT_REVERSE, 62)
+            self.effects:addFloatingText(cx, cy - 12, "REVERSE! +" .. tostring(ev.points or 30), Config.COLORS.FRUIT_REVERSE)
+            self.effects:triggerShake(0.14, 4.0)
+            if self.app.shaderManager then
+                self.app.shaderManager:triggerAberration(0.85)
+                self.app.shaderManager:triggerPulse(1.0)
+            end
+            if audio then
+                audio:playSfx("powerup", 0.85)
+                audio:vibrate(0.04)
+            end
+        elseif ev.type == "frenzy_start" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.FRUIT_FRENZY, 22)
+            self.effects:emitRing(cx, cy, Config.COLORS.FRUIT_FRENZY, 58)
+            self.effects:addFloatingText(cx, cy - 10, "FRENZY! +" .. tostring(ev.count or 3), Config.COLORS.FRUIT_FRENZY)
+            if self.app.shaderManager then self.app.shaderManager:triggerPulse(1.0) end
+            if audio then
+                audio:playSfx("golden", 1.15)
+                audio:vibrate(0.03)
+            end
+        elseif ev.type == "ability_dash" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.ABILITY_DASH, 18)
+            self.effects:emitRing(cx, cy, Config.COLORS.ABILITY_DASH, 48)
+            self.effects:addFloatingText(cx, cy - 10, "TURBO DASH!", Config.COLORS.ABILITY_DASH)
+            if self.app.shaderManager then self.app.shaderManager:triggerPulse(0.9) end
+            if audio then
+                audio:playSfx("powerup", 1.35)
+                audio:vibrate(0.025)
+            end
+        elseif ev.type == "ability_shockwave" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.ABILITY_BLAST, 30)
+            self.effects:emitRing(cx, cy, Config.COLORS.ABILITY_BLAST, (ev.radius or 3) * Config.GRID.CELL_SIZE)
+            self.effects:addFloatingText(cx, cy - 12, "SHOCKWAVE!", Config.COLORS.ABILITY_BLAST)
+            self.effects:triggerShake(0.22, 6.5)
+            self.effects:triggerFlash(Config.COLORS.ABILITY_BLAST, 0.22, 0.25)
+            if self.app.shaderManager then
+                self.app.shaderManager:triggerAberration(1.25)
+                self.app.shaderManager:triggerPulse(1.2)
+            end
+            if audio then
+                audio:playSfx("shrink", 0.72)
+                audio:vibrate(0.05)
+            end
+        elseif ev.type == "rival_killed" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.RIVAL_HEAD, 26)
+            self.effects:emitRing(cx, cy, Config.COLORS.RIVAL_HEAD, 54)
+            self.effects:addFloatingText(cx, cy - 10, "RIVAL KO! +" .. tostring(ev.points or 60), Config.COLORS.FOOD_GOLDEN)
+            self.effects:triggerShake(0.16, 5.0)
+            if self.app.shaderManager then self.app.shaderManager:triggerAberration(0.7) end
+            if audio then
+                audio:playSfx("golden", 1.05)
+                audio:vibrate(0.04)
+            end
+        elseif ev.type == "boss_hit" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.BOSS_HEAD, 30)
+            self.effects:emitRing(cx, cy, Config.COLORS.BOSS_CORE, 68)
+            local lbl = ev.defeated and "BOSS DEFEATED!" or ("BOSS HIT! " .. tostring(ev.hp) .. "/" .. tostring(ev.maxHp))
+            self.effects:addFloatingText(cx, cy - 10, lbl, Config.COLORS.BOSS_CORE)
+            self.effects:triggerShake(0.24, 7.0)
+            if self.app.shaderManager then self.app.shaderManager:triggerAberration(1.3) end
+            if audio then
+                audio:playSfx(ev.defeated and "win" or "golden", 0.95)
+                audio:vibrate(0.06)
+            end
+        elseif ev.type == "breakable_destroyed" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.TILE_BREAKABLE, 14)
+            self.effects:addFloatingText(cx, cy - 8, "+" .. tostring(ev.points or 15), Config.COLORS.TILE_BREAKABLE)
+            if audio then audio:playSfx("click", 0.75) end
+        elseif ev.type == "speed_pad" then
+            local cx, cy = Effects.cellCenter(ev.col, ev.row)
+            self.effects:emitBurst(cx, cy, Config.COLORS.TILE_SPEED, 12)
+            self.effects:addFloatingText(cx, cy - 8, "BOOST!", Config.COLORS.TILE_SPEED)
+            if audio then audio:playSfx("click", 1.35) end
+        elseif ev.type == "storm_shrink" then
+            self.effects:triggerFlash(Config.COLORS.STORM_ZONE, 0.20, 0.25)
+            self.effects:addToast("STORM CLOSING IN!", Config.COLORS.STORM_ZONE)
+        elseif ev.type == "level_up" then
+            if self.app.states.card_select and ev.draft and #ev.draft > 0 then
+                self.app.stateManager:push(self.app.states.card_select, {
+                    draft = ev.draft,
+                    onSelect = function(cardId)
+                        if self.sim then
+                            self.sim:selectCard(cardId)
+                        end
+                    end,
+                })
             end
         elseif ev.type == "pickup_powerup" then
             local cx, cy = Effects.cellCenter(ev.col, ev.row)
@@ -308,6 +416,7 @@ function PlayState:processEvents(events)
                 end
                 self.effects:triggerFlash(Config.COLORS.FOOD_STANDARD, 0.35, 0.38)
                 self.effects:triggerShake(0.35, 9.5)
+                if self.app.shaderManager then self.app.shaderManager:triggerAberration(1.5) end
                 if audio then
                     audio:playSfx("gameover")
                     audio:vibrate(0.08)
@@ -431,8 +540,12 @@ function PlayState:_drawCountdown(fonts)
 end
 
 function PlayState:draw()
-    love.graphics.setColor(Config.COLORS.BACKGROUND)
-    love.graphics.rectangle("fill", 0, 0, Config.SCREEN.VIRTUAL_WIDTH, Config.SCREEN.VIRTUAL_HEIGHT)
+    if self.app.shaderManager then
+        self.app.shaderManager:drawCyberBackground(Config.SCREEN.VIRTUAL_WIDTH, Config.SCREEN.VIRTUAL_HEIGHT)
+    else
+        love.graphics.setColor(Config.COLORS.BACKGROUND)
+        love.graphics.rectangle("fill", 0, 0, Config.SCREEN.VIRTUAL_WIDTH, Config.SCREEN.VIRTUAL_HEIGHT)
+    end
 
     if not self.sim then
         return
@@ -459,6 +572,7 @@ function PlayState:draw()
         self:_computeBoardBorderState(),
         fonts
     )
+    self.boardRenderer:drawDynamicLayer(self.sim, self.visualTime, fonts)
 
     -- Neon iz yılanın altında çizilir
     self.effects:drawTrails()
@@ -486,6 +600,15 @@ function PlayState:draw()
 end
 
 function PlayState:keypressed(key)
+    if not self.pendingGameOver and self.countdownTimer <= 0 and self.sim then
+        if key == "space" or key == "lshift" or key == "rshift" then
+            self.sim:activateDash()
+            return
+        elseif key == "e" or key == "q" then
+            self.sim:activateShockwave()
+            return
+        end
+    end
     self.app.input:keypressed(key)
 end
 

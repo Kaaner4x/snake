@@ -14,6 +14,9 @@ local BONUS_COLORS = {
     shield = Config.COLORS.POWERUP_SHIELD,
     double_score = Config.COLORS.POWERUP_DOUBLE,
     shrink = Config.COLORS.POWERUP_SHRINK,
+    reverse_fruit = Config.COLORS.FRUIT_REVERSE,
+    frenzy_fruit = Config.COLORS.FRUIT_FRENZY,
+    poison_fruit = Config.COLORS.FRUIT_POISON,
 }
 
 local function createTileBatch()
@@ -209,6 +212,32 @@ local function drawBonusIcon(item, cx, cy, cellSize, alpha, t, fonts)
         local font = love.graphics.getFont()
         local fh = font and font:getHeight() or 12
         love.graphics.printf("2X", cx - r, cy - fh / 2, r * 2, "center")
+    elseif item.id == "reverse_fruit" then
+        -- Tersine Meyve: çift yönlü ters oklar (Baş <-> Kuyruk)
+        love.graphics.setColor(c[1], c[2], c[3], alpha)
+        love.graphics.circle("fill", cx, cy, r * 0.88)
+        love.graphics.setColor(0.04, 0.12, 0.14, alpha)
+        love.graphics.setLineWidth(2.2)
+        love.graphics.line(cx - 6, cy - 3, cx + 5, cy - 3)
+        love.graphics.line(cx + 2, cy - 6, cx + 6, cy - 3, cx + 2, cy)
+        love.graphics.line(cx + 6, cy + 3, cx - 5, cy + 3)
+        love.graphics.line(cx - 2, cy, cx - 6, cy + 3, cx - 2, cy + 6)
+    elseif item.id == "frenzy_fruit" then
+        -- Çılgın Meyve: 3 parlak meyve çekirdeği
+        love.graphics.setColor(c[1], c[2], c[3], alpha)
+        love.graphics.circle("fill", cx, cy - 4, r * 0.45)
+        love.graphics.circle("fill", cx - 4.5, cy + 3.5, r * 0.42)
+        love.graphics.circle("fill", cx + 4.5, cy + 3.5, r * 0.42)
+        love.graphics.setColor(1, 0.95, 0.8, alpha)
+        love.graphics.circle("fill", cx, cy - 5, 2)
+    elseif item.id == "poison_fruit" then
+        -- Zehirli Meyve: mor toksik küre + X işareti
+        love.graphics.setColor(c[1], c[2], c[3], alpha)
+        love.graphics.circle("fill", cx, cy, r * 0.88)
+        love.graphics.setColor(0.98, 0.90, 1.0, alpha)
+        love.graphics.setLineWidth(2.0)
+        love.graphics.line(cx - 4, cy - 4, cx + 4, cy + 4)
+        love.graphics.line(cx + 4, cy - 4, cx - 4, cy + 4)
     elseif item.id == "shrink" then
         local s = r * 0.75
         love.graphics.setLineWidth(2.6)
@@ -346,6 +375,215 @@ function BoardRenderer:draw(board, food, bonusItem, elapsedTime, borderState, fo
     love.graphics.setColor(borderColor[1], borderColor[2], borderColor[3], 0.92)
     love.graphics.setLineWidth(borderWidth)
     love.graphics.rectangle("line", layout.x, layout.y, layout.width, layout.height, 3, 3)
+end
+
+-- Dinamik harita öğeleri, ekstra yemler, AI rakip yılanlar ve Mecha Serpent Boss çizimi
+function BoardRenderer:drawDynamicLayer(sim, elapsedTime, fonts)
+    if not (sim and love and love.graphics) then
+        return
+    end
+    local layout = Config.LAYOUT.BOARD
+    local cellSize = Config.GRID.CELL_SIZE
+    local t = elapsedTime or 0
+    local dm = sim.dynamicMap
+
+    if dm then
+        -- 1. Kaygan Buz Zeminleri
+        local ic = Config.COLORS.TILE_ICE
+        for _, pos in pairs(dm.iceTiles) do
+            local x = layout.x + (pos.col - 1) * cellSize
+            local y = layout.y + (pos.row - 1) * cellSize
+            love.graphics.setColor(ic[1], ic[2], ic[3], 0.22)
+            love.graphics.rectangle("fill", x + 1, y + 1, cellSize - 2, cellSize - 2, 4, 4)
+            love.graphics.setColor(0.85, 0.97, 1.0, 0.45)
+            love.graphics.line(x + 6, y + 8, x + 14, y + 16)
+            love.graphics.line(x + 16, y + 6, x + 26, y + 16)
+        end
+
+        -- 2. Hız Bantları (>> animasyonlu)
+        local sc = Config.COLORS.TILE_SPEED
+        local shift = ((t * 28) % 10) - 5
+        for _, pos in pairs(dm.speedPads) do
+            local x = layout.x + (pos.col - 1) * cellSize
+            local y = layout.y + (pos.row - 1) * cellSize
+            local cx = x + cellSize * 0.5
+            local cy = y + cellSize * 0.5
+            love.graphics.setColor(sc[1], sc[2], sc[3], 0.20)
+            love.graphics.rectangle("fill", x + 2, y + 2, cellSize - 4, cellSize - 4, 6, 6)
+            love.graphics.setColor(sc[1], sc[2], sc[3], 0.92)
+            love.graphics.setLineWidth(2.2)
+            love.graphics.line(cx - 7 + shift * 0.4, cy - 6, cx - 1 + shift * 0.4, cy, cx - 7 + shift * 0.4, cy + 6)
+            love.graphics.line(cx + 1 + shift * 0.4, cy - 6, cx + 7 + shift * 0.4, cy, cx + 1 + shift * 0.4, cy + 6)
+        end
+
+        -- 3. Kırılabilir Bloklar (çatlak desenli kehribar blok)
+        local bc = Config.COLORS.TILE_BREAKABLE
+        for _, pos in pairs(dm.breakables) do
+            local x = layout.x + (pos.col - 1) * cellSize
+            local y = layout.y + (pos.row - 1) * cellSize
+            love.graphics.setColor(bc[1], bc[2], bc[3], 0.92)
+            love.graphics.rectangle("fill", x + 2, y + 2, cellSize - 4, cellSize - 4, 5, 5)
+            love.graphics.setColor(1.0, 0.85, 0.55, 0.55)
+            love.graphics.setLineWidth(1.6)
+            love.graphics.line(x + 7, y + 6, x + 16, y + 15, x + 12, y + 25)
+            love.graphics.line(x + 16, y + 15, x + 25, y + 12)
+        end
+
+        -- 4. Lazer Kapıları
+        for _, laser in ipairs(dm.lasers) do
+            if laser.state == "warn" or laser.state == "active" then
+                local isFire = (laser.state == "active")
+                local lc = isFire and Config.COLORS.LASER_BEAM or Config.COLORS.LASER_WARN
+                local pulse = isFire and (0.85 + 0.15 * math.sin(t * 30)) or ((math.sin(t * 22) >= 0) and 0.85 or 0.25)
+                for _, c in ipairs(laser.cells) do
+                    local x = layout.x + (c.col - 1) * cellSize
+                    local y = layout.y + (c.row - 1) * cellSize
+                    love.graphics.setColor(lc[1], lc[2], lc[3], (isFire and 0.40 or 0.20) * pulse)
+                    love.graphics.rectangle("fill", x, y, cellSize, cellSize)
+                    love.graphics.setColor(lc[1], lc[2], lc[3], pulse)
+                    love.graphics.rectangle("fill", x, y + cellSize * 0.38, cellSize, cellSize * 0.24)
+                    if isFire then
+                        love.graphics.setColor(1, 0.92, 0.95, 0.95)
+                        love.graphics.rectangle("fill", x, y + cellSize * 0.45, cellSize, cellSize * 0.10)
+                    end
+                end
+            end
+        end
+
+        -- 5. Daralan Fırtına Alanı (Storm Zone)
+        if dm.stormEnabled and (dm.stormLevel > 0 or dm.stormWarning) then
+            local stc = Config.COLORS.STORM_ZONE
+            for row = 1, dm.rows do
+                for col = 1, dm.cols do
+                    if dm:isInStorm(col, row) then
+                        local x = layout.x + (col - 1) * cellSize
+                        local y = layout.y + (row - 1) * cellSize
+                        love.graphics.setColor(stc[1], stc[2], stc[3], 0.36 + 0.08 * math.sin(t * 6 + col + row))
+                        love.graphics.rectangle("fill", x, y, cellSize, cellSize)
+                    elseif dm:isNextStormRing(col, row) then
+                        local x = layout.x + (col - 1) * cellSize
+                        local y = layout.y + (row - 1) * cellSize
+                        local blink = (math.sin(t * 14) >= 0) and 0.55 or 0.15
+                        love.graphics.setColor(1.0, 0.35, 0.85, blink)
+                        love.graphics.setLineWidth(1.2)
+                        love.graphics.rectangle("line", x + 2, y + 2, cellSize - 4, cellSize - 4)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 6. Ekstra Yemler (Frenzy / Patlayan Rakip)
+    if sim.extraFoods then
+        local fc = Config.COLORS.FRUIT_FRENZY
+        for _, ef in ipairs(sim.extraFoods) do
+            local cx = layout.x + (ef.col - 0.5) * cellSize
+            local cy = layout.y + (ef.row - 0.5) * cellSize
+            local r = cellSize * (0.28 + 0.05 * math.sin(t * 8 + ef.col))
+            love.graphics.setColor(fc[1], fc[2], fc[3], 0.28)
+            love.graphics.circle("fill", cx, cy, r + 4)
+            love.graphics.setColor(fc[1], fc[2], fc[3], 1.0)
+            love.graphics.circle("fill", cx, cy, r)
+            love.graphics.setColor(1, 0.95, 0.8, 0.9)
+            love.graphics.circle("fill", cx - 2, cy - 2, r * 0.3)
+        end
+    end
+
+    -- 7. AI Rakip Yılanlar
+    if sim.rivals then
+        local rh = Config.COLORS.RIVAL_HEAD
+        local rb = Config.COLORS.RIVAL_BODY
+        for _, rival in ipairs(sim.rivals) do
+            if rival.alive then
+                for i = #rival.segments, 1, -1 do
+                    local seg = rival.segments[i]
+                    local cx = layout.x + (seg.col - 0.5) * cellSize
+                    local cy = layout.y + (seg.row - 0.5) * cellSize
+                    local isHead = (i == 1)
+                    local rad = cellSize * (isHead and 0.42 or 0.35)
+                    local col = isHead and rh or rb
+                    love.graphics.setColor(col[1], col[2], col[3], 0.24)
+                    love.graphics.circle("fill", cx, cy, rad + 4)
+                    love.graphics.setColor(col[1], col[2], col[3], 0.96)
+                    love.graphics.circle("fill", cx, cy, rad)
+                    if isHead then
+                        love.graphics.setColor(1.0, 0.95, 0.25, 1.0)
+                        love.graphics.circle("fill", cx - 4, cy - 3, 2.4)
+                        love.graphics.circle("fill", cx + 4, cy - 3, 2.4)
+                    end
+                end
+            end
+        end
+    end
+
+    -- 8. MECHA SERPENT BOSS + Lazer Işını + Enerji Çekirdeği + HP Bar
+    if sim.boss and sim.boss.alive then
+        local boss = sim.boss
+        local bh = Config.COLORS.BOSS_HEAD
+        local bb = Config.COLORS.BOSS_BODY
+
+        -- Lazer uyarısı veya ateşleme sütunu
+        if boss.attackState == "warn" or boss.attackState == "fire" then
+            local isFire = (boss.attackState == "fire")
+            local lc = isFire and Config.COLORS.LASER_BEAM or Config.COLORS.LASER_WARN
+            local bx = layout.x + (boss.beamCol - 1) * cellSize
+            local headY = layout.y + (boss.segments[1].row) * cellSize
+            local beamH = layout.y + layout.height - headY
+            local alpha = isFire and 0.85 or ((math.sin(t * 20) >= 0) and 0.45 or 0.15)
+            love.graphics.setColor(lc[1], lc[2], lc[3], alpha * 0.5)
+            love.graphics.rectangle("fill", bx + 2, headY, cellSize - 4, beamH)
+            if isFire then
+                love.graphics.setColor(1, 0.92, 0.96, 0.95)
+                love.graphics.rectangle("fill", bx + cellSize * 0.35, headY, cellSize * 0.30, beamH)
+            end
+        end
+
+        -- Enerji Çekirdeği (toplanınca Boss hasar alır!)
+        if boss.energyCore then
+            local cx = layout.x + (boss.energyCore.col - 0.5) * cellSize
+            local cy = layout.y + (boss.energyCore.row - 0.5) * cellSize
+            local cc = Config.COLORS.BOSS_CORE
+            local pulse = 1 + 0.18 * math.sin(t * 9)
+            love.graphics.setColor(cc[1], cc[2], cc[3], 0.30)
+            love.graphics.circle("fill", cx, cy, cellSize * 0.48 * pulse)
+            love.graphics.setColor(cc[1], cc[2], cc[3], 1.0)
+            love.graphics.polygon("fill", cx, cy - 11, cx + 11, cy, cx, cy + 11, cx - 11, cy)
+            love.graphics.setColor(1, 1, 1, 0.95)
+            love.graphics.circle("fill", cx, cy, 4)
+        end
+
+        -- Boss gövdesi
+        local flash = boss.hitFlashTimer > 0
+        for i = #boss.segments, 1, -1 do
+            local seg = boss.segments[i]
+            local x = layout.x + (seg.col - 1) * cellSize
+            local y = layout.y + (seg.row - 1) * cellSize
+            local isHead = (i == 1)
+            local col = flash and { 1, 1, 1, 1 } or (isHead and bh or bb)
+            love.graphics.setColor(col[1], col[2], col[3], 0.96)
+            love.graphics.rectangle("fill", x + 1, y + 1, cellSize - 2, cellSize - 2, 7, 7)
+            if isHead then
+                love.graphics.setColor(1, 0.95, 0.2, 1)
+                love.graphics.circle("fill", x + 10, y + 18, 3.5)
+                love.graphics.circle("fill", x + 22, y + 18, 3.5)
+            end
+        end
+
+        -- Boss HP Barı (tahtanın üst kısmında)
+        local barW = 240
+        local barH = 12
+        local barX = layout.x + (layout.width - barW) * 0.5
+        local barY = layout.y + 8
+        local hpRatio = math.max(0, boss.hp / math.max(1, boss.maxHp))
+        love.graphics.setColor(0.05, 0.05, 0.10, 0.85)
+        love.graphics.rectangle("fill", barX - 2, barY - 2, barW + 4, barH + 4, 5, 5)
+        love.graphics.setColor(Config.COLORS.BOSS_HEAD)
+        love.graphics.rectangle("fill", barX, barY, barW * hpRatio, barH, 4, 4)
+        if fonts then fonts:set("small") end
+        love.graphics.setColor(1, 1, 1, 0.95)
+        love.graphics.printf(string.format("%s  %d/%d", boss.name, boss.hp, boss.maxHp), barX, barY - 1, barW, "center")
+    end
+    love.graphics.setLineWidth(1)
 end
 
 return BoardRenderer

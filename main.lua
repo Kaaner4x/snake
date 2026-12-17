@@ -17,6 +17,8 @@ local SettingsState = require("src.states.settings_state")
 local SkinsState = require("src.states.skins_state")
 local QuestsState = require("src.states.quests_state")
 local StatsState = require("src.states.stats_state")
+local CardSelectState = require("src.states.card_select_state")
+local ShaderManager = require("src.render.shader_manager")
 
 local app = {}
 
@@ -26,6 +28,8 @@ function love.load()
 
     app.fonts = FontManager.new()
     app.fonts:load()
+
+    app.shaderManager = ShaderManager.new()
 
     app.saveManager = SaveManager.new()
     app.saveManager:load()
@@ -49,21 +53,30 @@ function love.load()
         skins = SkinsState.new(app),
         quests = QuestsState.new(app),
         stats = StatsState.new(app),
+        card_select = CardSelectState.new(app),
     }
 
     app.stateManager:switch(app.states.menu)
 end
 
 function love.update(dt)
+    if app.shaderManager then
+        app.shaderManager:update(dt)
+    end
     app.stateManager:update(dt)
 end
 
 function love.draw()
-    -- Letterbox / Safe Area dışı boşluklar için koyu zemin
-    love.graphics.clear(0.04, 0.05, 0.07, 1.0)
+    local usingShader = app.shaderManager and app.shaderManager:beginScene()
+    if not usingShader then
+        love.graphics.clear(0.04, 0.05, 0.07, 1.0)
+    end
     app.viewport:beginDraw()
     app.stateManager:draw()
     app.viewport:endDraw()
+    if usingShader then
+        app.shaderManager:endScene()
+    end
 end
 
 function love.resize(w, h)

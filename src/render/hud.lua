@@ -15,6 +15,7 @@ local POWERUP_META = {
     magnet = { label = "MAGNET", color = Config.COLORS.POWERUP_MAGNET },
     double_score = { label = "2X", color = Config.COLORS.POWERUP_DOUBLE },
     shield = { label = "SHIELD", color = Config.COLORS.POWERUP_SHIELD },
+    poison_fruit = { label = "INVERT", color = Config.COLORS.FRUIT_POISON },
 }
 
 local function makeArrowDrawer(dir)
@@ -39,7 +40,11 @@ function Hud.new(opts)
     local self = setmetatable({
         onPause = opts.onPause,
         onDirection = opts.onDirection,
+        onDash = opts.onDash,
+        onShockwave = opts.onShockwave,
         pauseBtn = nil,
+        dashBtn = nil,
+        blastBtn = nil,
         dpadButtons = {},
         displayedScore = 0,
     }, Hud)
@@ -89,11 +94,44 @@ function Hud.new(opts)
         self.dpadButtons[#self.dpadButtons + 1] = btn
     end
 
+    -- Mobil Aktif Yetenek Butonları (DASH & BLAST — D-Pad ve Swipe ile sıfır çakışma, 96x56 >= 44px)
+    self.dashBtn = Button.new({
+        x = 12,
+        y = cy - btnH / 2,
+        width = 96,
+        height = 56,
+        label = "DASH",
+        bgColor = { 0.14, 0.13, 0.08, 0.96 },
+        accentColor = Config.COLORS.ABILITY_DASH,
+        onClick = function()
+            if self.onDash then
+                self.onDash()
+            end
+        end,
+    })
+
+    self.blastBtn = Button.new({
+        x = Config.SCREEN.VIRTUAL_WIDTH - 108,
+        y = cy - btnH / 2,
+        width = 96,
+        height = 56,
+        label = "BLAST",
+        bgColor = { 0.08, 0.14, 0.20, 0.96 },
+        accentColor = Config.COLORS.ABILITY_BLAST,
+        onClick = function()
+            if self.onShockwave then
+                self.onShockwave()
+            end
+        end,
+    })
+
     return self
 end
 
 function Hud:resetInputs()
     self.pauseBtn:reset()
+    self.dashBtn:reset()
+    self.blastBtn:reset()
     for _, btn in ipairs(self.dpadButtons) do
         btn:reset()
     end
@@ -119,6 +157,8 @@ end
 
 function Hud:pointerMoved(vx, vy, controlMode)
     self.pauseBtn:pointerMoved(vx, vy)
+    self.dashBtn:pointerMoved(vx, vy)
+    self.blastBtn:pointerMoved(vx, vy)
     if controlMode == "dpad" then
         for _, btn in ipairs(self.dpadButtons) do
             btn:pointerMoved(vx, vy)
@@ -128,6 +168,12 @@ end
 
 function Hud:pointerPressed(vx, vy, pointerId, controlMode)
     if self.pauseBtn:pointerPressed(vx, vy, pointerId) then
+        return true
+    end
+    if self.dashBtn:pointerPressed(vx, vy, pointerId) then
+        return true
+    end
+    if self.blastBtn:pointerPressed(vx, vy, pointerId) then
         return true
     end
     if controlMode == "dpad" then
@@ -145,6 +191,12 @@ end
 
 function Hud:pointerReleased(vx, vy, pointerId, controlMode)
     if self.pauseBtn:pointerReleased(vx, vy, pointerId) then
+        return true
+    end
+    if self.dashBtn:pointerReleased(vx, vy, pointerId) then
+        return true
+    end
+    if self.blastBtn:pointerReleased(vx, vy, pointerId) then
         return true
     end
     if controlMode == "dpad" then
@@ -309,6 +361,29 @@ function Hud:draw(sim, highScore, controlMode, fonts)
     love.graphics.rectangle("fill", controls.x, controls.y, controls.width, controls.height)
     love.graphics.setColor(Config.COLORS.BOARD_BORDER[1], Config.COLORS.BOARD_BORDER[2], Config.COLORS.BOARD_BORDER[3], 0.45)
     love.graphics.rectangle("fill", 0, controls.y, controls.width, 2)
+
+    -- Enerji Barı + Mobil DASH / BLAST Butonları (Classic mod hariç)
+    if sim.mode ~= "classic" then
+        local energy = sim.abilityEnergy or 0
+        local maxEnergy = Config.ABILITIES.MAX_ENERGY or 100
+        local eRatio = math.max(0, math.min(1, energy / maxEnergy))
+        local ex, ey, ew, eh = 30, controls.y + 8, Config.SCREEN.VIRTUAL_WIDTH - 60, 8
+        love.graphics.setColor(Config.COLORS.BOARD_TILE_B)
+        love.graphics.rectangle("fill", ex, ey, ew, eh, 4, 4)
+        local eCol = (energy >= sim:getShockwaveCost()) and Config.COLORS.ABILITY_BLAST
+            or ((energy >= sim:getDashCost()) and Config.COLORS.ABILITY_DASH or Config.COLORS.TEXT_MUTED)
+        love.graphics.setColor(eCol[1], eCol[2], eCol[3], 0.92)
+        love.graphics.rectangle("fill", ex, ey, ew * eRatio, eh, 4, 4)
+
+        local dashReady = energy >= sim:getDashCost()
+        local blastReady = energy >= sim:getShockwaveCost()
+        self.dashBtn.label = dashReady and "DASH!" or string.format("DASH %d", sim:getDashCost())
+        self.blastBtn.label = blastReady and "BLAST!" or string.format("BLAST %d", sim:getShockwaveCost())
+        self.dashBtn.accentColor = dashReady and Config.COLORS.ABILITY_DASH or Config.COLORS.TEXT_MUTED
+        self.blastBtn.accentColor = blastReady and Config.COLORS.ABILITY_BLAST or Config.COLORS.TEXT_MUTED
+        self.dashBtn:draw(fonts and fonts:get("small") or nil)
+        self.blastBtn:draw(fonts and fonts:get("small") or nil)
+    end
 
     if controlMode == "dpad" then
         for _, btn in ipairs(self.dpadButtons) do
